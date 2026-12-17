@@ -10,6 +10,22 @@ import org.junit.Test
 
 class VpnGateFieldsTest {
     @Test
+    fun qualitySurvivesServiceRoundTripOnlyForAConfirmedExit() {
+        val report = JSONObject().put("ipv4", "112.136.1.215").put("ippure_score", 3).put("ping0_shared", "1-10")
+        val gate = JSONObject().put("stage", "connected").put("generation", 7).put("exit_quality", report)
+        val wire = JSONObject(requireNotNull(VpnGateFields.status(gate))).toString()
+        val quality = VpnGateFields.decodeStatus(wire)?.get("exit_quality") as? Map<*, *>
+        assertEquals(3, quality?.get("ippure_score"))
+        assertEquals("1-10", quality?.get("ping0_shared"))
+        assertFalse(requireNotNull(VpnGateFields.stoppedStatus(gate)).contains("exit_quality"))
+        gate.put("stage", "reconnecting")
+        assertNull(VpnGateFields.status(gate)?.get("exit_quality"))
+        gate.put("stage", "connected")
+        report.put("ping0_shared", "1000-10000")
+        assertNull(VpnGateFields.status(gate)?.get("exit_quality"))
+    }
+
+    @Test
     fun regionSelectionOnlyForwardsValidatedMetadata() {
         val id = "v1:" + "a".repeat(64)
         val server = JSONObject().put("id", id).put("openvpn_config_base64", "hidden")

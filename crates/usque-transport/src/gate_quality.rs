@@ -1,4 +1,6 @@
 //! Admission for one Android VPN Gate candidate, before exposing its frontend.
+mod ping0;
+
 use crate::InternalNetwork;
 use crate::internal_network::InternalRequest;
 use serde_json::Value;
@@ -90,55 +92,6 @@ pub(crate) fn veto(level: Option<&str>) -> bool {
     matches!(level, Some("suspicious" | "risky" | "dangerous"))
 }
 
-fn ping_upper(body: &[u8], ip: IpAddr) -> Option<u64> {
-    let html = std::str::from_utf8(body).ok()?.to_ascii_lowercase();
-    if [
-        "cf-turnstile",
-        "challenge-platform",
-        "aliyuncaptchaconfig",
-        "<title>just a moment...</title>",
-    ]
-    .iter()
-    .any(|needle| html.contains(*needle))
-    {
-        return None;
-    }
-    let address = html
-        .split_once("window.ip")
-        .and_then(|(_, tail)| {
-            let s = tail.trim_start().strip_prefix('=')?.trim_start();
-            let quote = s.chars().next().filter(|q| matches!(q, '\'' | '"'))?;
-            s.strip_prefix(quote)?
-                .split_once(quote)
-                .map(|(value, _)| value)
-        })
-        .or_else(|| html.split_once("/ping/")?.1.split_once('"').map(|(v, _)| v))?;
-    if address.trim().parse::<IpAddr>().ok()? != ip {
-        return None;
-    }
-    let value = if let Some((_, tail)) = html.split_once("usecount=\"") {
-        tail.split_once('"')?.0.to_owned()
-    } else {
-        let text = html
-            .split_once("usecountbar")?
-            .1
-            .split_once('>')?
-            .1
-            .split_once("</div>")?
-            .0;
-        text.split('<')
-            .map(|s| s.split_once('>').map_or(s, |(_, v)| v))
-            .collect()
-    };
-    let value = value.replace(',', "");
-    let n: u64 = value
-        .rsplit(|c: char| !c.is_ascii_digit())
-        .find(|s| !s.is_empty())?
-        .parse()
-        .ok()?;
-    Some(n.saturating_add(u64::from(value.contains('+'))))
-}
-
 async fn twice<T, F: Future<Output = Option<T>>>(f: impl Fn() -> F) -> Option<T> {
     if let Some(value) = f().await {
         return Some(value);
@@ -167,7 +120,7 @@ async fn quality(
     net: &InternalNetwork,
     ip: IpAddr,
     token: &CancellationToken,
-) -> Verdict<PurityInfo> {
+) -> Verdict<(PurityInfo, String)> {
     let live = async {
         let info = twice(|| async {
             let body = get(net, "https://my.ippure.com/v1/info", 16384, token).await?;
@@ -195,21 +148,9 @@ async fn quality(
             Ok(())
         }
     };
-    let shared = async {
-        // Retry only transport/timeouts. A challenge or an unrelated page is neutral.
-        let body = twice(|| get(net, "https://ping0.cc/", 512 * 1024, token)).await;
-        if body
-            .as_deref()
-            .and_then(|b| ping_upper(b, ip))
-            .is_some_and(|n| n > 10)
-        {
-            Err("Ping0 sharing > 10")
-        } else {
-            Ok(())
-        }
-    };
-    let (info, (), (), ()) = tokio::try_join!(live, ff, report, shared)?;
-    Ok(info)
+    let shared = ping0::verify(net, ip, token);
+    let (info, (), (), range) = tokio::try_join!(live, ff, report, shared)?;
+    Ok((info, range))
 }
 
 async fn small(net: &InternalNetwork, token: &CancellationToken) -> Option<GeoLocation> {
@@ -299,7 +240,7 @@ pub(crate) async fn verify(
     pinned: bool,
     slow: usize,
     record: impl FnOnce(u64),
-) -> Verdict<(ExitInfo, Option<u64>)> {
+) -> Verdict<(ExitInfo, Option<u64>, usque_core::vpngate::GateExitQuality)> {
     let token = parent.child_token();
     let _guard = token.clone().drop_guard();
     let start = Instant::now();
@@ -339,7 +280,7 @@ pub(crate) async fn verify(
         let result = net.resolve_registration_api(&token).await;
         tracing::info!(ok = result.is_ok(), "VPN Gate DNS diagnostic");
     };
-    let (loc, purity, bps) = parallel(
+    let (loc, (purity, ping0_shared), bps) = parallel(
         https,
         echo,
         download,
@@ -352,6 +293,14 @@ pub(crate) async fn verify(
         elapsed_ms = start.elapsed().as_millis() as u64,
         "VPN Gate quality passed"
     );
+    let IpAddr::V4(ipv4) = loc.ip else {
+        return Err("IPv4 exit missing");
+    };
+    let evidence = usque_core::vpngate::GateExitQuality {
+        ipv4,
+        ippure_score: purity.fraud_score.ok_or("IPPure missing fields")?,
+        ping0_shared,
+    };
     Ok((
         ExitInfo {
             ipv4: Some(loc.ip),
@@ -364,6 +313,7 @@ pub(crate) async fn verify(
             checked_at: std::time::SystemTime::now().into(),
         },
         bps,
+        evidence,
     ))
 }
 
@@ -390,22 +340,6 @@ mod tests {
         let body = br#"{"ip":"1.1.1.1","success":true,"fraud_score":10}"#;
         assert_eq!(parse_fraud(body, IP), Some(10));
         assert_eq!(parse_fraud(body, "8.8.8.8".parse().unwrap()), None);
-        assert_eq!(
-            ping_upper(br#"window.ip = '1.1.1.1'; usecount="1-10""#, IP),
-            Some(10)
-        );
-        assert_eq!(
-            ping_upper(br#"window.ip = '1.1.1.1'; usecount="10+""#, IP),
-            Some(11)
-        );
-        assert_eq!(
-            ping_upper(br#"window.ip = '1.1.1.1'; cf-turnstile usecount="10+""#, IP),
-            None
-        );
-        assert_eq!(
-            ping_upper(br#"window.ip = '8.8.8.8'; usecount="21""#, IP),
-            None
-        );
         assert!(!veto(None));
         assert!(veto(Some("suspicious")));
         let clean = PurityInfo {

@@ -391,11 +391,35 @@ typedef _SessionView = ({
   DateTime? since,
   bool connected,
   String location,
+  String? qualityLine,
   String? countryCode,
   String killKey,
   bool alwaysOn,
   bool lockdown,
 });
+
+String? _qualityLine(EngineSnapshot snapshot, AppStrings strings) {
+  final gate = snapshot.vpnGate;
+  final report = gate.exitQuality;
+  final ip = snapshot.exit.ipv4;
+  if (!snapshot.isConnected ||
+      !gate.connected ||
+      gate.generation <= 0 ||
+      report == null ||
+      (ip != null && ip != report.ipv4)) {
+    return null;
+  }
+  final score = report.ippureScore;
+  final shared = report.ping0Shared;
+  if (strings.languageCode != 'zh') {
+    return 'Exit IP · IPPure $score% low risk · Ping0 $shared users (excellent)';
+  }
+  final traditional =
+      strings.catalogId == 'zh_TW' || strings.catalogId == 'zh_HK';
+  return traditional
+      ? '出口IP · IPPure $score% 低風險 · Ping0共享$shared(極好)'
+      : '出口IP · IPPure $score% 低风险 · Ping0共享$shared(极好)';
+}
 
 _SessionView _sessionView(AppController app) {
   final snapshot = app.snapshot;
@@ -407,6 +431,7 @@ _SessionView _sessionView(AppController app) {
         : snapshot.transport,
     family: snapshot.addressFamily,
     since: snapshot.connectedAt,
+    qualityLine: _qualityLine(snapshot, strings),
     connected: snapshot.isConnected,
     location: snapshot.exit.country?.trim().isNotEmpty == true
         ? snapshot.exit.country!.trim()
@@ -474,6 +499,14 @@ class _DesktopSessionReadout extends StatelessWidget {
               ),
             ],
           ),
+          if (view.qualityLine case final quality?) ...[
+            const SizedBox(height: UsqueSpace.xs),
+            Text(
+              quality,
+              key: const ValueKey('home-gate-quality'),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
           const SizedBox(height: UsqueSpace.l - 4),
           Wrap(
             spacing: UsqueSpace.l,
@@ -613,7 +646,7 @@ class _CompactSessionLine extends StatelessWidget {
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         );
       }
-      return Wrap(
+      final location = Wrap(
         key: const ValueKey('home-exit-location'),
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -655,6 +688,23 @@ class _CompactSessionLine extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      );
+      final quality = view.qualityLine;
+      if (quality == null) return location;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          location,
+          const SizedBox(height: UsqueSpace.xs),
+          Text(
+            quality,
+            key: const ValueKey('home-gate-quality'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
         ],
       );
     },

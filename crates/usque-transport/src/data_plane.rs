@@ -1211,6 +1211,18 @@ impl DataPlaneRuntime {
         {
             status.stage = usque_core::vpngate::GateStage::ConfiguringNetwork;
         }
+        status.exit_quality = self
+            .evidence
+            .as_ref()
+            .filter(|proof| {
+                !proof.pending
+                    && !proof.cancellation.is_cancelled()
+                    && !self.final_blocked
+                    && !self.stopped
+                    && status.stage == usque_core::vpngate::GateStage::Connected
+                    && status.generation == proof.generation
+            })
+            .map(|proof| proof.quality.clone());
         if status.stage != usque_core::vpngate::GateStage::Disabled {
             status.warp_stage = Some(
                 match self.underlay_monitor().health() {

@@ -13,6 +13,7 @@ internal object VpnGateFields {
             ?.takeUnless { it["stage"] == "disabled" }
             ?.toMutableMap()
             ?.apply {
+                remove("exit_quality")
                 put("stage", "error")
                 put("warp_stage", "disconnected")
                 put("network", null)
@@ -75,6 +76,23 @@ internal object VpnGateFields {
             )
         }
 
+    private fun exitQuality(gate: JSONObject): Map<String, Any>? {
+        if (gate.optString("stage") != "connected" || gate.optLong("generation") <= 0L) return null
+        val report = gate.optJSONObject("exit_quality") ?: return null
+        val address = report.optString("ipv4")
+        val octets = address.split('.')
+        if (octets.size != 4 || octets.any { (it.toIntOrNull() ?: -1) !in 0..255 }) return null
+        val score = report.opt("ippure_score") as? Int ?: return null
+        if (score !in 0..9) return null
+        val shared = report.optString("ping0_shared")
+        val bounds = shared.split('-')
+        if (bounds.size !in 1..2 || bounds.any { it.length !in 1..2 || it.any { c -> c !in '0'..'9' } }) return null
+        val lower = bounds.first().toInt()
+        val upper = bounds.last().toInt()
+        if (lower !in 1..10 || upper !in lower..10) return null
+        return mapOf("ipv4" to address, "ippure_score" to score, "ping0_shared" to shared)
+    }
+
     fun status(source: JSONObject?): Map<String, Any?>? =
         source?.let {
             fields(
@@ -95,6 +113,7 @@ internal object VpnGateFields {
                 ),
             ).toMutableMap().apply {
                 put("failure", gateFailure(it.opt("failure")))
+                exitQuality(it)?.let { report -> put("exit_quality", report) }
                 put("current_server", it.optJSONObject("current_server")?.let { node -> server(node) })
                 put("current_profile", ChainProfileFields.summary(it.optJSONObject("current_profile")))
                 put(

@@ -11,6 +11,7 @@ pub(super) struct Base {
 
 pub(super) struct Evidence {
     pub exit: usque_core::ExitInfo,
+    pub quality: usque_core::vpngate::GateExitQuality,
     pub bps: Option<u64>,
     pub since: Instant,
     pub dir: std::path::PathBuf,
@@ -396,8 +397,9 @@ impl DataPlaneRuntime {
                     current.stage == GateStage::Connected && current.generation == generation
                 };
                 match checked {
-                    Ok((exit, bps)) if still_connected => {
+                    Ok((exit, bps, quality)) if still_connected => {
                         self.evidence = Some(Evidence {
+                            quality,
                             exit,
                             bps,
                             since,

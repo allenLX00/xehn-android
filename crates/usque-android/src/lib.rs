@@ -3348,6 +3348,7 @@ impl NativeSnapshot {
         self.download_bytes_per_second = 0;
         self.upload_bytes_per_second = 0;
         self.network_quality = None;
+        gate.exit_quality = None;
         if gate.stage != GateStage::Disabled {
             gate.warp_stage = Some("disconnected".into());
             gate.network = None;

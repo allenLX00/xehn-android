@@ -172,10 +172,41 @@ class VpnGateNetwork {
   int get hashCode => Object.hash(ipv4, ipv6, mtu, Object.hashAll(dnsServers));
 }
 
+typedef VpnGateExitQuality = ({
+  String ipv4,
+  int ippureScore,
+  String ping0Shared,
+});
+
+VpnGateExitQuality? _exitQuality(Map<Object?, Object?> gate) {
+  final value = gate['exit_quality'];
+  if (gate['stage'] != 'connected' ||
+      ((gate['generation'] as num?)?.toInt() ?? 0) <= 0 ||
+      value is! Map) {
+    return null;
+  }
+  final ip = value['ipv4'];
+  final score = value['ippure_score'];
+  final shared = value['ping0_shared'];
+  if (ip is! String ||
+      ip.isEmpty ||
+      score is! num ||
+      !(score >= 0 && score < 10) ||
+      score != score.toInt() ||
+      shared is! String ||
+      !RegExp(r'^(?:[1-9]|10)(?:-(?:[1-9]|10))?$').hasMatch(shared)) {
+    return null;
+  }
+  final range = shared.split('-');
+  if (int.parse(range.first) > int.parse(range.last)) return null;
+  return (ipv4: ip, ippureScore: score.toInt(), ping0Shared: shared);
+}
+
 class VpnGateStatus {
   const VpnGateStatus({
     this.stage = 'disabled',
     this.generation = 0,
+    this.exitQuality,
     this.server,
     this.network,
     this.failure,
@@ -183,6 +214,7 @@ class VpnGateStatus {
   });
   final String stage;
   final int generation;
+  final VpnGateExitQuality? exitQuality;
   final VpnGateServer? server;
   final VpnGateNetwork? network;
   final String? failure, warpStage;
@@ -190,6 +222,7 @@ class VpnGateStatus {
   factory VpnGateStatus.fromMap(Map<Object?, Object?> map) => VpnGateStatus(
     stage: map['stage'] as String? ?? 'disabled',
     generation: (map['generation'] as num?)?.toInt() ?? 0,
+    exitQuality: _exitQuality(map),
     server: map['current_server'] is Map
         ? VpnGateServer.fromMap(map['current_server'] as Map)
         : null,
@@ -204,13 +237,21 @@ class VpnGateStatus {
       other is VpnGateStatus &&
       stage == other.stage &&
       generation == other.generation &&
+      exitQuality == other.exitQuality &&
       server == other.server &&
       network == other.network &&
       failure == other.failure &&
       warpStage == other.warpStage;
   @override
-  int get hashCode =>
-      Object.hash(stage, generation, server, network, failure, warpStage);
+  int get hashCode => Object.hash(
+    stage,
+    generation,
+    exitQuality,
+    server,
+    network,
+    failure,
+    warpStage,
+  );
 }
 
 class VpnGateDirectory {

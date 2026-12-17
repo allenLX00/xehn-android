@@ -1056,7 +1056,11 @@ impl InternalNetwork {
                         http::header::USER_AGENT,
                         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36 XEHN/0.3.5",
                     )
-                    .header(http::header::ACCEPT, "text/csv, */*;q=0.8");
+                    .header(http::header::ACCEPT, if url == "https://ping0.cc/" {
+                        "text/html, application/xhtml+xml;q=0.9, */*;q=0.8"
+                    } else {
+                        "text/csv, */*;q=0.8"
+                    });
             }
             for (name, value) in headers {
                 request = request.header(name, value);

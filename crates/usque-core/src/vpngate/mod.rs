@@ -167,8 +167,18 @@ impl GateFailure {
     }
 }
 
+/// Only produced from a validated live exit after platform admission.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GateExitQuality {
+    pub ipv4: std::net::Ipv4Addr,
+    pub ippure_score: u8,
+    pub ping0_shared: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GateStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_quality: Option<GateExitQuality>,
     #[serde(default)]
     pub tcp_connect_verified: bool,
     #[serde(default)]
