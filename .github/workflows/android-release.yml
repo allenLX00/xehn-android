@@ -104,11 +104,13 @@ jobs:
           USQUE_ANDROID_KEY_PASSWORD: usque-build-only-password
         run: |
           set -euo pipefail
-          # XEHN R13 的 release 仅支持 arm64-v8a（build.gradle.kts 的 ndk abiFilters
-          # 固定 arm64-v8a，与多 ABI splits 冲突）；与 tool/build_xehn_android.ps1 一致。
+          # XEHN R13 的 release 仅支持 arm64-v8a：build.gradle.kts 的 defaultConfig 已用
+          # ndk.abiFilters 固定 arm64-v8a，不能再加 --split-per-abi（AGP 报
+          # "Conflicting configuration : 'arm64-v8a' in ndk abiFilters cannot be present
+          # when splits abi filters are set"）。单目标构建产出 app-release.apk，
+          # versionCode = 31*1000 + 0 = 31000。
           flutter --suppress-analytics build apk \
             --release \
-            --split-per-abi \
             --target-platform android-arm64 \
             --no-pub
 
@@ -119,16 +121,16 @@ jobs:
           test -n "$android_sdk"
           apksigner="$android_sdk/build-tools/36.0.0/apksigner"
           test -x "$apksigner"
-          apk=apps/usque_gui/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          apk=apps/usque_gui/build/app/outputs/flutter-apk/app-release.apk
           test -s "$apk"
           base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/usque_gui/pubspec.yaml)"
           [[ "$base_version_code" =~ ^[1-9][0-9]*$ ]]
           python tool/verify_android_apk.py --apk "$apk" \
             --abis arm64-v8a \
-            --version-code "$((base_version_code * 1000 + 2))" \
+            --version-code "$((base_version_code * 1000))" \
             --aapt2 "$android_sdk/build-tools/36.0.0/aapt2" \
             --zipalign "$android_sdk/build-tools/36.0.0/zipalign"
-          entries="$RUNNER_TEMP/app-arm64-v8a-release.apk.entries"
+          entries="$RUNNER_TEMP/app-release.apk.entries"
           unzip -Z1 "$apk" > "$entries"
           actual_abis="$(
             sed -nE 's#^lib/([^/]+)/.*#\1#p' "$entries" |
@@ -163,7 +165,7 @@ jobs:
           output="$RUNNER_TEMP/android-release"
           mkdir -p "$output"
           source_dir=apps/usque_gui/build/app/outputs/flutter-apk
-          cp "$source_dir/app-arm64-v8a-release.apk" \
+          cp "$source_dir/app-release.apk" \
             "$output/XEHN-Android-$RELEASE_TAG-arm64-v8a.apk"
           (cd "$output" && sha256sum *.apk > SHA256SUMS.txt)
           cat "$output/SHA256SUMS.txt"
