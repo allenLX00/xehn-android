@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Vendored upstream binary: Psiphon Tunnel Core Android library v2.0.43.
+  Source: https://github.com/Psiphon-Labs/psiphon-tunnel-core/releases/download/v2.0.43/Psiphon-Android-Library.zip
+  Upstream ZIP SHA-256: 6ad02dfa8fd98173f6aaaf89258b3eb69953c81ab61b1f32604bd2c2f68750b5
+  AAR SHA-256: 2178203e6ad0c5aa4b33f96b5af268267a6a536498d50b99f5bdca65439e40a3
+  License: GPL-3.0 — embedding this AAR in a distributed APK triggers
+  GPL Corresponding Source obligations for the distributed APK.
+  No transitive dependencies (upstream ships a self-contained AAR).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>ca.psiphon</groupId>
+  <artifactId>psiphontunnel</artifactId>
+  <version>2.0.43</version>
+  <packaging>aar</packaging>
+  <name>PsiphonTunnel</name>
+  <description>Psiphon Tunnel Core Android library (upstream release binary).</description>
+  <url>https://github.com/Psiphon-Labs/psiphon-tunnel-core/releases/tag/v2.0.43</url>
+  <licenses>
+    <license>
+      <name>GNU General Public License v3.0</name>
+      <url>https://www.gnu.org/licenses/gpl-3.0.html</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+</project>

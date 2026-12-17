@@ -1,0 +1,22 @@
+Modified relative to input M5:
+usque-app-0.3.5/apps/usque_gui/android/app/src/main/kotlin/io/github/georgexie2333/usque/VpnGateFields.kt
+usque-app-0.3.5/apps/usque_gui/android/app/src/test/kotlin/io/github/georgexie2333/usque/VpnGateFieldsTest.kt
+usque-app-0.3.5/apps/usque_gui/lib/models/vpngate_models.dart
+usque-app-0.3.5/apps/usque_gui/lib/screens/home_screen.dart
+usque-app-0.3.5/apps/usque_gui/lib/screens/vpn_gate_chain_editor.dart
+usque-app-0.3.5/apps/usque_gui/lib/xehn_gate_diagnostics.dart
+usque-app-0.3.5/apps/usque_gui/lib/xehn_gate_policy.dart
+usque-app-0.3.5/apps/usque_gui/lib/xehn_gate_preferences.dart
+usque-app-0.3.5/apps/usque_gui/lib/xehn_isp_classifier.dart
+usque-app-0.3.5/apps/usque_gui/test/app_test.dart
+usque-app-0.3.5/apps/usque_gui/test/xehn_gate_diagnostics_test.dart
+usque-app-0.3.5/apps/usque_gui/test/xehn_gate_policy_test.dart
+
+Added:
+usque-app-0.3.5/XEHN_M5_BUILD_ZH.md
+usque-app-0.3.5/XEHN_M5_CHANGE_MANIFEST.txt
+usque-app-0.3.5/XEHN_M5_LOCAL_TEST_LOG.txt
+usque-app-0.3.5/XEHN_M5_REVIEW_ZH.md
+usque-app-0.3.5/tool/build_xehn_android.ps1
+
+Original symbolic links retained unchanged: 9

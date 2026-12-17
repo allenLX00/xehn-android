@@ -1,0 +1,38 @@
+Verified 5 native source locks and license notices
+check_openvpn_sources exit=0
+test_both_workflows_require_the_shared_validator (test_verify_android_apk.ApkPackagingTests.test_both_workflows_require_the_shared_validator) ... ok
+test_dependency_info_is_rejected_in_signing_block (test_verify_android_apk.ApkPackagingTests.test_dependency_info_is_rejected_in_signing_block) ... ok
+test_elf_rejects_bad_headers_debug_and_64bit_alignment (test_verify_android_apk.ApkPackagingTests.test_elf_rejects_bad_headers_debug_and_64bit_alignment) ... ok
+test_extract_native_libs_is_required_on_application (test_verify_android_apk.ApkPackagingTests.test_extract_native_libs_is_required_on_application) ... ok
+test_malformed_signing_blocks_are_rejected (test_verify_android_apk.ApkPackagingTests.test_malformed_signing_blocks_are_rejected) ... ok
+test_rejects_forbidden_payloads_and_duplicates (test_verify_android_apk.ApkPackagingTests.test_rejects_forbidden_payloads_and_duplicates) ... ok
+test_rejects_uncompressed_missing_wrong_abi_or_debug (test_verify_android_apk.ApkPackagingTests.test_rejects_uncompressed_missing_wrong_abi_or_debug) ... ok
+test_sdk_commands_are_read_only_and_fail_closed (test_verify_android_apk.ApkPackagingTests.test_sdk_commands_are_read_only_and_fail_closed) ... ok
+test_split_and_universal_native_payloads (test_verify_android_apk.ApkPackagingTests.test_split_and_universal_native_payloads) ... ok
+test_version_code_is_required_on_manifest_and_matches_release (test_verify_android_apk.ApkPackagingTests.test_version_code_is_required_on_manifest_and_matches_release) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.018s
+
+OK
+test_verify_android_apk.py exit=0
+test_failed_build_cannot_publish_a_new_symbol_snapshot (test_android_symbol_reuse.AndroidSymbolReuseTests.test_failed_build_cannot_publish_a_new_symbol_snapshot) ... ok
+test_missing_symbols_stop_before_the_next_build (test_android_symbol_reuse.AndroidSymbolReuseTests.test_missing_symbols_stop_before_the_next_build) ... ok
+test_reuse_keeps_both_symbol_snapshots_and_excludes_other_files (test_android_symbol_reuse.AndroidSymbolReuseTests.test_reuse_keeps_both_symbol_snapshots_and_excludes_other_files) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.052s
+
+OK
+test_android_symbol_reuse.py exit=0
+test_locked_subset_and_reviewed_patch (test_check_openvpn_sources.NativeSourcesTest.test_locked_subset_and_reviewed_patch) ... ok
+test_paths_and_duplicate_sbom_entries_are_rejected (test_check_openvpn_sources.NativeSourcesTest.test_paths_and_duplicate_sbom_entries_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+OK
+test_check_openvpn_sources.py exit=0
+
+Android XML: 38 parsed successfully
+Not executed: Rust/Dart/Kotlin/Gradle compilation/tests, Android APK build, device networking.
