@@ -68,6 +68,49 @@ pub const WARP_CONFIRM_BYTES: usize = 512 * 1024;
 /// WARP confirmation re-measure budget (Windows `warpConfirmTimeout`).
 pub const WARP_CONFIRM_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// Number of concurrent downloads in the WARP aggregate speed probe
+/// (Windows v4.6.14 `rankStreams = 4`).
+pub const WARP_SPEED_STREAMS: usize = 4;
+/// Payload per stream for the WARP aggregate probe. Every stream downloads
+/// this many bytes through the same tunnel; the probe reports the aggregate
+/// capacity of the concurrent streams, not one stream's rate.
+pub const WARP_SPEED_PROBE_BYTES: usize = 256 * 1024;
+/// Whole-probe budget for the WARP aggregate speed probe.
+pub const WARP_SPEED_PROBE_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Convert a median per-stream sample into the aggregate capacity of the
+/// concurrent streams (Windows v4.6.14 `aggregateStreamMbps`). A non-positive
+/// or non-finite sample stays zero; a non-positive stream count is treated as
+/// one stream.
+pub fn aggregate_stream_mbps(per_stream_mbps: f64, streams: usize) -> f64 {
+    if !per_stream_mbps.is_finite() || per_stream_mbps <= 0.0 {
+        return 0.0;
+    }
+    per_stream_mbps * streams.max(1) as f64
+}
+
+/// Integer form used by the tunnel probe, which measures bytes per second.
+pub fn aggregate_stream_bps(per_stream_bps: u64, streams: usize) -> u64 {
+    per_stream_bps.saturating_mul(streams.max(1) as u64)
+}
+
+/// Median of the per-stream throughput samples (bytes per second), or 0 when
+/// no stream produced a sample. The median, not the mean: one stalled or
+/// bursty stream must not decide the capacity estimate.
+pub fn median_bps(samples: &[u64]) -> u64 {
+    if samples.is_empty() {
+        return 0;
+    }
+    let mut sorted = samples.to_vec();
+    sorted.sort_unstable();
+    let mid = sorted.len() / 2;
+    if sorted.len() % 2 == 1 {
+        sorted[mid]
+    } else {
+        ((u128::from(sorted[mid - 1]) + u128::from(sorted[mid])) / 2) as u64
+    }
+}
+
 /// Psiphon probe preset. CORRECTION (M6-R9 integration, per the user's
 /// explicit instruction): Psiphon mirrors the OpenVPN gate, NOT the Windows
 /// Psiphon constants the speed-gate agent pre-set (3 MiB / 10 s). The probe
@@ -712,5 +755,27 @@ mod tests {
                 .bps_for(&format!("node-{:04}", SPEED_CACHE_MAX_ENTRIES + 49))
                 .is_some()
         );
+    }
+
+    #[test]
+    fn warp_aggregate_speed_uses_stream_count() {
+        assert_eq!(aggregate_stream_mbps(2.5, 4), 10.0);
+        assert_eq!(aggregate_stream_mbps(0.0, 4), 0.0);
+        assert_eq!(aggregate_stream_mbps(-1.0, 4), 0.0);
+        assert_eq!(aggregate_stream_mbps(f64::NAN, 4), 0.0);
+        assert_eq!(aggregate_stream_mbps(3.0, 0), 3.0);
+        assert_eq!(aggregate_stream_bps(2_500_000, 4), 10_000_000);
+        assert_eq!(aggregate_stream_bps(3, 0), 3);
+        assert_eq!(aggregate_stream_bps(3, 1), 3);
+        assert_eq!(aggregate_stream_bps(3, usize::MAX), u64::MAX);
+    }
+
+    #[test]
+    fn warp_speed_median_ignores_order_and_handles_even_counts() {
+        assert_eq!(median_bps(&[]), 0);
+        assert_eq!(median_bps(&[5]), 5);
+        assert_eq!(median_bps(&[1, 9, 5]), 5);
+        assert_eq!(median_bps(&[4, 1, 3, 2]), 2);
+        assert_eq!(median_bps(&[u64::MAX, u64::MAX]), u64::MAX);
     }
 }

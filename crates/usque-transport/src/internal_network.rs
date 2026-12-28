@@ -306,6 +306,73 @@ impl InternalNetwork {
             }
         })
     }
+    /// Aggregate downstream throughput of `streams` concurrent downloads
+    /// through this (final-exit) network (Windows v4.6.14 WARP caliber).
+    ///
+    /// Each stream uses the same tunnel-routed HTTPS path and payload as
+    /// [`Self::measure_download_bps`]. The reported value is the median
+    /// per-stream rate multiplied by the number of streams — an estimate of
+    /// the aggregate capacity those streams used, not a single-stream rate.
+    /// Every stream must complete; a short, failed or timed-out stream makes
+    /// the whole measurement unknown instead of silently reporting fewer
+    /// streams' capacity.
+    pub async fn measure_download_multi_bps(
+        &self,
+        url: &str,
+        want_bytes: usize,
+        timeout: std::time::Duration,
+        streams: usize,
+        cancel: &CancellationToken,
+    ) -> Result<u64, ThroughputProbeError> {
+        let streams = streams.max(1);
+        let mut tasks = tokio::task::JoinSet::new();
+        for _ in 0..streams {
+            let network = self.clone();
+            let url = url.to_owned();
+            let cancel = cancel.clone();
+            tasks.spawn(async move {
+                network
+                    .measure_download_bps(&url, want_bytes, timeout, &cancel)
+                    .await
+            });
+        }
+        let deadline = tokio::time::sleep(timeout);
+        tokio::pin!(deadline);
+        let mut samples = Vec::with_capacity(streams);
+        while !tasks.is_empty() {
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    tasks.abort_all();
+                    return Err(ThroughputProbeError::Cancelled);
+                }
+                _ = &mut deadline => {
+                    tasks.abort_all();
+                    return Err(ThroughputProbeError::Timeout);
+                }
+                joined = tasks.join_next() => match joined {
+                    None => break,
+                    Some(Ok(Ok(bps))) => samples.push(bps),
+                    Some(Ok(Err(ThroughputProbeError::Cancelled))) => {
+                        tasks.abort_all();
+                        return Err(ThroughputProbeError::Cancelled);
+                    }
+                    Some(Ok(Err(error))) => {
+                        tasks.abort_all();
+                        return Err(error);
+                    }
+                    Some(Err(_)) => {
+                        tasks.abort_all();
+                        return Err(ThroughputProbeError::Failed(DirectoryError::Request));
+                    }
+                },
+            }
+        }
+        let per_stream = usque_core::speed_gate::median_bps(&samples);
+        Ok(usque_core::speed_gate::aggregate_stream_bps(
+            per_stream, streams,
+        ))
+    }
     /// IPPure exit-purity lookup (M6-R4 item 3): `GET
     /// https://my.ippure.com/v1/info`, no API key, same tunnel BoringSSL
     /// path as the IP/Geo lookups. The endpoint only ever describes the

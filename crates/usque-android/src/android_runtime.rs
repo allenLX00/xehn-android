@@ -747,6 +747,10 @@ fn spawn_exit_probe(context: &GateContext, tunnel: &DataPlaneRuntime, profile: &
         Some((server, config))
     })
     .flatten();
+    // Plain WARP (no VPN Gate/Psiphon chain and no custom exit): measure the
+    // aggregate WARP capacity with the v4.6.14 multi-stream caliber. A custom
+    // chain's final exit is not WARP, so its speed belongs to the exit gate.
+    let plain_warp = !profile.chain_enabled();
     let cache_dir = context.cache_dir.clone();
     tokio::spawn(async move {
         if network.wait_until_ready().await.is_err() {
@@ -794,12 +798,44 @@ fn spawn_exit_probe(context: &GateContext, tunnel: &DataPlaneRuntime, profile: &
                         let mut memory = usque_core::speed_gate::SpeedMemory::load(&cache_dir);
                         memory.record(&server.id, Some(server.ip), bps, now);
                         // A lost speed cache only costs a re-measurement.
-                        let _ = memory.save(&cache_dir);
+                        if let Err(error) = memory.save(&cache_dir) {
+                            tracing::warn!(%error, "VPN Gate speed cache write failed");
+                        }
                     }
                     measured_bps = Some(bps);
                 }
                 Some(Err(error)) => {
                     tracing::info!("吞吐验证失败（小请求已通，速度未知）: {error}");
+                }
+                // Cancelled with the session (switch / disconnect).
+                None => {}
+            }
+        } else if plain_warp {
+            // Windows v4.6.14 WARP aggregate caliber: several concurrent
+            // downloads through the same tunnel; the median per-stream rate
+            // is scaled by the stream count. A single-stream sample made a
+            // 10 Mbps WARP link look like 2.5 Mbps.
+            let streams = usque_core::speed_gate::WARP_SPEED_STREAMS;
+            let bytes = usque_core::speed_gate::WARP_SPEED_PROBE_BYTES;
+            let url = usque_core::speed_gate::speed_probe_url(bytes);
+            match run_probe(
+                &cancellation,
+                network.measure_download_multi_bps(
+                    &url,
+                    bytes,
+                    usque_core::speed_gate::WARP_SPEED_PROBE_TIMEOUT,
+                    streams,
+                    &cancellation,
+                ),
+            )
+            .await
+            {
+                Some(Ok(bps)) => {
+                    tracing::info!(streams, bps, "WARP 多流聚合吞吐验证成功");
+                    measured_bps = Some(bps);
+                }
+                Some(Err(error)) => {
+                    tracing::info!("WARP 多流测速失败（小请求已通，速度未知）: {error}");
                 }
                 // Cancelled with the session (switch / disconnect).
                 None => {}
@@ -817,37 +853,38 @@ fn spawn_exit_probe(context: &GateContext, tunnel: &DataPlaneRuntime, profile: &
             apply_exit(&mut snapshot, exit);
             if let Some(bps) = measured_bps {
                 snapshot.exit_measured_bps = Some(bps);
-                // The floor comes from this exit's gate config (Psiphon
-                // mirrors the OpenVPN floor); a stale VPN Gate constant
-                // would mislabel a Psiphon measurement.
-                let floor = gate_server
-                    .as_ref()
-                    .map(|(_, config)| config.min_bps)
-                    .unwrap_or(usque_core::speed_gate::OPENVPN_MIN_BPS);
-                snapshot.exit_speed_slow = Some(bps < floor);
-                tracing::info!("出口实测速度 ≈ {} KB/s", bps / 1024);
-                // The rotation itself belongs to the candidate loop
-                // (the Dart failover session, which owns the pin and
-                // the attempt budget; for Psiphon, the Dart restart
-                // observer); native only reports the decision. See
-                // `usque_core::speed_gate::decide`.
-                let decision = usque_core::speed_gate::decide(
-                    Some(bps),
-                    false,
-                    0,
-                    &gate_server
-                        .as_ref()
-                        .map(|(_, config)| *config)
-                        .unwrap_or(usque_core::speed_gate::SpeedGateConfig::vpn_gate()),
-                );
-                if decision.should_rotate() {
-                    tracing::info!(
-                        "出口实测速度过慢（≈{} KB/s，低于 {} KB/s），待候选轮换",
-                        bps / 1024,
-                        floor / 1024
-                    );
+                if let Some((_, config)) = &gate_server {
+                    // The floor comes from this exit's gate config (Psiphon
+                    // mirrors the OpenVPN floor); a stale VPN Gate constant
+                    // would mislabel a Psiphon measurement.
+                    snapshot.exit_speed_slow = Some(bps < config.min_bps);
+                    tracing::info!("出口实测速度 ≈ {} KB/s", bps / 1024);
+                    // The rotation itself belongs to the candidate loop
+                    // (the Dart failover session, which owns the pin and
+                    // the attempt budget; for Psiphon, the Dart restart
+                    // observer); native only reports the decision. See
+                    // `usque_core::speed_gate::decide`.
+                    let decision = usque_core::speed_gate::decide(Some(bps), false, 0, config);
+                    if decision.should_rotate() {
+                        tracing::info!(
+                            "出口实测速度过慢（≈{} KB/s，低于 {} KB/s），待候选轮换",
+                            bps / 1024,
+                            config.min_bps / 1024
+                        );
+                    } else {
+                        tracing::info!("下行实测 ≈ {} KB/s", bps / 1024);
+                    }
                 } else {
-                    tracing::info!("下行实测 ≈ {} KB/s", bps / 1024);
+                    // Plain WARP: report the aggregate estimate against the
+                    // WARP floor. Nothing rotates on this value; the health
+                    // monitor owns dead tunnels.
+                    snapshot.exit_speed_slow = Some(bps < usque_core::speed_gate::WARP_MIN_BPS);
+                    tracing::info!(
+                        "WARP 聚合下行实测 ≈ {:.1} Mbps（{} KB/s，{} 条并发流）",
+                        bps as f64 * 8.0 / 1_000_000.0,
+                        bps / 1024,
+                        usque_core::speed_gate::WARP_SPEED_STREAMS
+                    );
                 }
             }
         }

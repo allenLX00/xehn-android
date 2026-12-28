@@ -20,6 +20,13 @@ static EARLY: AtomicBool = AtomicBool::new(false);
 static HISTORY: Mutex<()> = Mutex::new(());
 const FILE: &str = "vpngate_admission.json";
 const WEEK: u64 = 7 * 86400;
+/// Windows v4.6.10: a relay that recently succeeded on this device keeps a
+/// reserved probe slot for two hours, even when its last measured speed was
+/// below the floor. History only decides who is measured first; live TCP,
+/// quality and speed gates still decide what is admitted.
+const RECENT_SUCCESS_TTL: u64 = 2 * 3600;
+const RECENT_SUCCESS_RESERVED: usize = 3;
+const RECENT_SUCCESS_LIMIT: usize = 500;
 
 pub fn refresh_requested() -> bool {
     EARLY.load(Ordering::Acquire)
@@ -52,6 +59,8 @@ struct History {
     last: Option<(u64, String)>,
     failed: BTreeMap<String, u64>,
     reports: BTreeMap<IpAddr, Report>,
+    #[serde(default)]
+    successes: BTreeMap<String, u64>,
 }
 
 fn recent(now: u64, stamp: u64, ttl: u64) -> bool {
@@ -69,6 +78,8 @@ impl History {
             .unwrap_or_default();
         h.last = h.last.filter(|(stamp, _)| recent(now, *stamp, WEEK));
         h.failed.retain(|_, stamp| recent(now, *stamp, 600));
+        h.successes
+            .retain(|_, stamp| recent(now, *stamp, RECENT_SUCCESS_TTL));
         h.reports.retain(|_, r| {
             r.fraud = r.fraud.filter(|(stamp, _)| recent(now, *stamp, WEEK));
             r.level = r
@@ -87,6 +98,18 @@ impl History {
         let Some(now) = now_unix() else { return };
         let mut h = Self::load(dir, now);
         edit(&mut h, now);
+        while h.successes.len() > RECENT_SUCCESS_LIMIT {
+            let oldest = h
+                .successes
+                .iter()
+                .min_by_key(|(_, stamp)| **stamp)
+                .map(|(id, _)| id.clone());
+            if let Some(id) = oldest {
+                h.successes.remove(&id);
+            } else {
+                break;
+            }
+        }
         while h.reports.len() > 2000 {
             let oldest = h
                 .reports
@@ -110,10 +133,16 @@ impl History {
             }
         }
         let tmp = dir.join("vpngate_admission.tmp");
-        if let Ok(bytes) = serde_json::to_vec(&h)
-            && std::fs::write(&tmp, bytes).is_ok()
-        {
-            let _ = std::fs::rename(tmp, dir.join(FILE));
+        match serde_json::to_vec(&h) {
+            Ok(bytes) => {
+                if let Err(error) = std::fs::write(&tmp, bytes) {
+                    tracing::warn!(%error, "VPN Gate admission cache write failed");
+                } else if let Err(error) = std::fs::rename(&tmp, dir.join(FILE)) {
+                    tracing::warn!(%error, "VPN Gate admission cache rename failed");
+                    let _ = std::fs::remove_file(&tmp);
+                }
+            }
+            Err(error) => tracing::warn!(%error, "VPN Gate admission cache encode failed"),
         }
     }
 }
@@ -122,6 +151,7 @@ pub(crate) fn outcome(dir: &Path, node: &ServerSummary, reason: Option<&str>) {
     History::update(dir, |h, now| {
         if let Some(reason) = reason {
             h.failed.insert(node.id.clone(), now);
+            h.successes.remove(&node.id);
             if matches!(
                 reason,
                 "IPPure score"
@@ -140,6 +170,7 @@ pub(crate) fn outcome(dir: &Path, node: &ServerSummary, reason: Option<&str>) {
         } else {
             h.failed.remove(&node.id);
             h.last = Some((now, node.id.clone()));
+            h.successes.insert(node.id.clone(), now);
             let report = h.reports.entry(node.ip).or_default();
             report.home = Some((now, true));
             report.denied = None;
@@ -151,7 +182,9 @@ pub(crate) fn speed(dir: &Path, node: &ServerSummary, bps: u64) {
     if let Some(now) = now_unix() {
         let mut memory = SpeedMemory::load(dir);
         memory.record(&node.id, Some(node.ip), bps, now);
-        let _ = memory.save(dir);
+        if let Err(error) = memory.save(dir) {
+            tracing::warn!(%error, node = %node.id, "VPN Gate speed cache write failed");
+        }
     }
 }
 
@@ -165,6 +198,7 @@ pub struct Pick {
     class: u8,
     last: bool,
     bps: u64,
+    recent_success: Option<u64>,
 }
 
 impl Pick {
@@ -208,6 +242,23 @@ fn batch(pool: &mut Vec<Pick>) -> Vec<Pick> {
     fast.sort_by_key(|p| Reverse(p.bps));
     group.extend(fast.into_iter().take(5));
     pool.retain(|p| !group.iter().any(|q| q.server.id == p.server.id));
+    // Reserve up to three slots for relays that recently succeeded here,
+    // even when their cached speed is below the floor (Windows v4.6.10
+    // `r11SampleWithEvidence`). The reservation only changes probe order.
+    let mut recent: Vec<_> = pool
+        .iter()
+        .filter(|p| !p.cooling && p.recent_success.is_some())
+        .cloned()
+        .collect();
+    recent.sort_by_key(|p| Reverse(p.recent_success));
+    for p in recent.into_iter().take(RECENT_SUCCESS_RESERVED) {
+        if group.len() >= 20 {
+            break;
+        }
+        if let Some(i) = pool.iter().position(|q| q.server.id == p.server.id) {
+            group.push(pool.remove(i));
+        }
+    }
     pool.sort_by_key(|p| (p.cooling, p.class));
     while group.len() < 20 && !pool.is_empty() {
         let count = pool
@@ -373,6 +424,11 @@ pub async fn shortlist(
                     Some((_, false)) => 2,
                 },
                 bps: speed.bps_for(&s.id).unwrap_or_default(),
+                recent_success: history
+                    .successes
+                    .get(&s.id)
+                    .copied()
+                    .filter(|stamp| recent(now, *stamp, RECENT_SUCCESS_TTL)),
                 server: s,
                 latency: 0,
                 fraud: r.fraud.map(|v| v.1),
@@ -535,6 +591,7 @@ mod tests {
             class: 1,
             last: false,
             bps: 0,
+            recent_success: None,
         }
     }
     #[test]
@@ -561,6 +618,24 @@ mod tests {
             }
         }
         assert_eq!(ips.len(), 60);
+    }
+
+    #[test]
+    fn recent_success_reserves_a_probe_slot_below_speed_floor() {
+        let mut pool: Vec<_> = (1..=30).map(item).collect();
+        for row in &mut pool {
+            row.class = 0;
+            row.bps = OPENVPN_MIN_BPS + 1000;
+        }
+        // The recently successful relay sits in the slowest class and below
+        // the speed floor: without the reservation it misses the 20-slot
+        // batch behind 25 faster class-0 relays.
+        pool[25].class = 2;
+        pool[25].bps = 10 * 1024;
+        pool[25].recent_success = Some(1_800_000_000);
+        let first = batch(&mut pool);
+        assert_eq!(first.len(), 20);
+        assert!(first.iter().any(|p| p.server.id == "26"));
     }
 
     #[test]
