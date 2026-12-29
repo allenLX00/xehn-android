@@ -262,6 +262,7 @@ async fn native_ready_queued_before_warp_loss_keeps_the_final_packet_runtime_ali
         dns_servers: vec![],
     };
     let mut actor = Actor {
+        require_fresh_admission: profile.handshake_window.is_some(),
         diagnostic_id: 0,
         connection_deadline: Instant::now() + Duration::from_secs(35),
         startup_attempt: StartupAttempt::Once,

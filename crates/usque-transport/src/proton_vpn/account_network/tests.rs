@@ -207,7 +207,7 @@ async fn ambiguous_mutations_are_not_replayed_but_safe_reads_migrate_once() {
             (Method::DELETE, false, 0),
         ] {
             let error = HttpFailure {
-                kind,
+                kind: kind.clone(),
                 not_submitted,
                 reason: None,
             };
