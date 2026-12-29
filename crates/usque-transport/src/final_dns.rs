@@ -68,11 +68,13 @@ where
     query_with_limit(servers, deadline, Duration::from_secs(4), query).await
 }
 
-/// Encrypted DNS includes TLS setup in its per-candidate budget. A pending
-/// bootstrap family joins the same two slots without delaying a usable peer.
+/// Keep the first remote proxy connection alive for the question budget:
+/// WARP, proxy auth, CONNECT, TLS and HTTP/2 can take over two seconds.
+/// Backup attempts still rotate so a silent peer cannot occupy both slots.
 pub(crate) async fn query_doh<S: Copy, T, F, Fut, R>(
     servers: &[S],
     deadline: Instant,
+    via_proxy: bool,
     additional: R,
     query: F,
 ) -> Result<T, String>
@@ -84,7 +86,10 @@ where
     query_with_pending(
         servers,
         deadline,
-        Duration::from_secs(2),
+        [
+            Duration::from_secs(if via_proxy { 4 } else { 2 }),
+            Duration::from_secs(2),
+        ],
         usque_core::config::MAX_DIRECT_DNS_BOOTSTRAP_IPS,
         additional,
         query,
@@ -105,7 +110,7 @@ where
     query_with_pending(
         servers,
         deadline,
-        limit,
+        [limit; 2],
         servers.len(),
         std::future::ready(Vec::new()),
         query,
@@ -116,7 +121,7 @@ where
 async fn query_with_pending<S: Copy, T, F, Fut, R>(
     servers: &[S],
     deadline: Instant,
-    limit: Duration,
+    [mut limit, subsequent_limit]: [Duration; 2],
     max_per_batch: usize,
     additional: R,
     mut query: F,
@@ -144,6 +149,7 @@ where
             && let Some(server) = remaining.pop_front()
         {
             let candidate_deadline = deadline.min(Instant::now() + limit);
+            limit = subsequent_limit;
             let future = query(server, candidate_deadline);
             let future = Box::pin(async move {
                 timeout_at(candidate_deadline, future)
@@ -203,12 +209,55 @@ mod tests {
     use super::*;
 
     #[tokio::test(start_paused = true)]
+    async fn slow_proxy_doh_survives_ipv6_rejection_without_extending_the_question() {
+        for via_proxy in [false, true] {
+            let start = Instant::now();
+            let deadline = start + Duration::from_secs(4);
+            let result = query_doh(
+                &[4, 6],
+                deadline,
+                via_proxy,
+                std::future::ready(Vec::new()),
+                |family, expires| async move {
+                    if family == 6 {
+                        assert_eq!(start.elapsed(), Duration::from_millis(250));
+                        assert_eq!(expires, start + Duration::from_millis(2250));
+                        return Err("unsupported address family".into());
+                    }
+                    tokio::time::sleep(Duration::from_millis(2320)).await;
+                    Ok(family)
+                },
+            )
+            .await;
+            if via_proxy {
+                assert_eq!(result, Ok(4));
+                assert_eq!(start.elapsed(), Duration::from_millis(2320));
+            } else {
+                assert!(result.is_err());
+                assert_eq!(start.elapsed(), Duration::from_secs(2));
+            }
+        }
+        let start = Instant::now();
+        let result: Result<(), _> = query_doh(
+            &[4, 6, 8],
+            start + Duration::from_secs(6),
+            true,
+            std::future::ready(Vec::new()),
+            |_, _| std::future::pending(),
+        )
+        .await;
+        assert!(result.is_err());
+        assert_eq!(start.elapsed(), Duration::from_secs(4));
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn encrypted_candidates_do_not_wait_for_a_silent_bootstrap_family() {
         let start = Instant::now();
         assert_eq!(
             query_doh(
                 &[1],
                 start + Duration::from_secs(4),
+                false,
                 std::future::pending(),
                 |server, _| async move { Ok(server) }
             )
@@ -230,6 +279,7 @@ mod tests {
             let result = query_doh(
                 &[1],
                 start + Duration::from_secs(4),
+                false,
                 additional,
                 |server, _| async move {
                     if server == 2 {
@@ -257,6 +307,7 @@ mod tests {
         let result = query_doh(
             &(1..=8).collect::<Vec<_>>(),
             start + Duration::from_secs(4),
+            false,
             async {
                 tokio::time::sleep(Duration::from_millis(20)).await;
                 vec![9]
@@ -299,6 +350,7 @@ mod tests {
             let result: Result<(), _> = query_doh(
                 &(1..=8).collect::<Vec<_>>(),
                 start + Duration::from_secs(3),
+                false,
                 additional,
                 |server, _| {
                     let active = &active;

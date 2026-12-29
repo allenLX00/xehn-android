@@ -289,12 +289,18 @@ or connection-mode change no longer supports it, applying that change switches
 proxy DNS to remote resolution through the current exit and keeps the other
 saved DNS values.
 
-Timing details: configured TCP DNS and DoH race at most two complete queries,
-starting the backup after 250 ms, within a four-second total deadline. Each DoH
-attempt has two seconds including TLS/HTTP setup. SERVFAIL and REFUSED try the
-backup; a valid NXDOMAIN/NODATA answer is final. An expired TCP query counts as
-a timeout even if the race cancels it first; a loser cancelled before its
-deadline does not. Session or network changes cancel outstanding queries and
+For TUN traffic through a remote HTTP or SOCKS5 exit, the bridge waits for
+the proxy to accept the IPv6 TCP destination before sending a SYN-ACK to the
+app. If the proxy refuses, the app can try IPv4. Both addresses use the same
+exit. Direct rules and the in-app DNS listener keep their normal behavior.
+
+Configured TCP DNS and DoH race at most two complete queries, starting the
+backup after 250 ms, within a four-second total deadline. The first DoH
+attempt through a remote proxy may use that full budget for proxy negotiation,
+TLS and HTTP/2. Backup DoH attempts get up to two seconds each within the
+same deadline. SERVFAIL and REFUSED try the backup. A valid NXDOMAIN/NODATA
+answer is final. Expired TCP queries count as timeouts even if the race
+cancels them first. Earlier cancellations do not count as timeouts. Session or network changes cancel outstanding queries and
 clear pooled connections. Upstream UDP association starts only when ordinary
 UDP arrives, so its refusal or timeout never blocks the DNS relay.
 
@@ -353,8 +359,13 @@ Android VPN 的 DNS 地址。
 客户端会继续这样做；TUN 流量只有 IP 包，无法使用该方式。之后若更换出口或连接模式
 导致该方式不可用，应用修改时会改为经当前出口远程解析，其他已保存的 DNS 设置不变。
 
-时间细节：配置的 TCP DNS 和 DoH 最多并发两个完整查询，250 ms 后启动备用，总期限
-4 秒；每次 DoH 尝试最多 2 秒（含 TLS/HTTP 建连）。SERVFAIL/REFUSED 尝试备用，
+系统 VPN 使用远端 HTTP 或 SOCKS5 出口访问 IPv6 目标时，隧道会等代理接受
+连接后再向应用确认 TCP 握手。代理拒绝时，应用可继续尝试 IPv4，两个地址都走
+同一出口。直连规则和应用内 DNS 监听地址的处理保持不变。
+
+配置的 TCP DNS 和 DoH 最多并发两个完整查询，250 ms 后启动备用，总期限仍为
+4 秒。经过远端代理的首次 DoH 尝试可用满这 4 秒，包含代理协商、TLS 和 HTTP/2
+建连。备用 DoH 每次最多 2 秒，受同一总期限限制。SERVFAIL/REFUSED 尝试备用，
 有效的 NXDOMAIN/NODATA 为最终结果。已到期的 TCP 查询即使先被竞速取消仍计为超时，
 截止前被取消的落败查询不计。会话或网络变化会取消未完成查询并清理连接池。上游 UDP
 关联在普通 UDP 数据到来时才建立，拒绝或超时不会阻塞 DNS 中继。

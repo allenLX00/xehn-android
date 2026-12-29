@@ -827,7 +827,10 @@ impl EncryptedResolver {
         context: DirectDnsQueryContext,
         epoch: &CancellationToken,
     ) -> Result<Bytes, DirectDnsError> {
-        if let DnsConnector::Final { bootstrap, .. } = &self.connector {
+        if let DnsConnector::Final {
+            bootstrap, dialer, ..
+        } = &self.connector
+        {
             let mut pending_bootstrap = None;
             let bootstrap_ips = if self.settings.bootstrap_ips.is_empty() {
                 let resolver = bootstrap
@@ -857,6 +860,7 @@ impl EncryptedResolver {
             return crate::final_dns::query_doh(
                 &bootstrap_ips,
                 context.deadline,
+                dialer.is_remote_proxy(),
                 async move {
                     if let Some(mut candidates) = pending_bootstrap {
                         while let Some(result) = candidates.next().await {

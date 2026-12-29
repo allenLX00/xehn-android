@@ -47,6 +47,11 @@ impl StreamClient {
 }
 #[async_trait]
 impl TcpDialer for StreamClient {
+    fn is_remote_proxy(&self) -> bool {
+        self.proxy
+            .as_ref()
+            .is_some_and(|proxy| proxy.is_remote_proxy())
+    }
     fn is_ready(&self) -> bool {
         matches!(*self.health.borrow(), RuntimeHealth::Connected { .. })
             && self.proxy.as_ref().is_none_or(|p| p.is_ready())

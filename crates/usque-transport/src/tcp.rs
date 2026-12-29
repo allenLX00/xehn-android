@@ -238,6 +238,10 @@ where
 
 #[async_trait]
 pub(crate) trait TcpDialer: Send + Sync {
+    /// A remote HTTP/SOCKS exit adds a second handshake after the WARP dial.
+    fn is_remote_proxy(&self) -> bool {
+        false
+    }
     fn is_ready(&self) -> bool {
         true
     }

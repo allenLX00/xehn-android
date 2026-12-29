@@ -42,6 +42,7 @@ struct Mapping {
     cancel: CancellationToken,
     reset: TcpReset,
     half_open: bool,
+    waiting_for_exit: bool,
     direct: bool,
     generation: Option<u64>,
 }
@@ -271,6 +272,7 @@ impl TunBridge {
         let pump_metrics = metrics.clone();
         let flow_tasks = tokio_util::task::TaskTracker::new();
         let tracked_flows = flow_tasks.clone();
+        let remote_proxy = services.dialer.is_remote_proxy();
         let udp_idle = profile.proxy.udp_idle_timeout_seconds;
         let udp_enabled = profile.data_plane != usque_core::DataPlaneMode::L4Proxy;
         let routing_rejector = crate::routing_reject::RoutingRejector::default();
@@ -418,10 +420,20 @@ impl TunBridge {
                 };
                 let existing = {
                     let mut table = flows.lock().unwrap_or_else(|e| e.into_inner());
-                    table.forward.get_mut(&key).map(|mapping| {
+                    if let Some(mapping) = table.forward.get_mut(&key) {
+                        if mapping.waiting_for_exit {
+                            // A retransmitted SYN must not start a second CONNECT or
+                            // reach the local listener ahead of the first SYN.
+                            if packet[meta.transport_offset + 13] & 4 != 0 {
+                                mapping.cancel.cancel();
+                            }
+                            continue;
+                        }
                         mapping.reset = reset.clone();
-                        mapping.gateway
-                    })
+                        Some(mapping.gateway)
+                    } else {
+                        None
+                    }
                 };
                 let gateway = if let Some(gateway) = existing {
                     gateway
@@ -479,6 +491,23 @@ impl TunBridge {
                     let route = resolver
                         .hints()
                         .route_ip(key.remote.ip(), generation, &routing);
+                    // A local SYN-ACK wins the application's address race. Wait for
+                    // the final proxy to accept IPv6 before advertising it as usable.
+                    // Keep the IPv4, synthetic DNS and explicit direct paths unchanged.
+                    let deferred_syn = if remote_proxy
+                        && key.remote.is_ipv6()
+                        && route == GeoRoute::Tunnel
+                        && !internal_dns
+                    {
+                        let mut syn = BytesMut::from(packet.as_ref());
+                        if !rewrite_destination(&mut syn, &meta, gateway) {
+                            continue;
+                        }
+                        Some((stack_incoming.clone(), syn.freeze()))
+                    } else {
+                        None
+                    };
+                    let waiting_for_exit = deferred_syn.is_some();
                     let cancel = task_cancel.child_token();
                     {
                         let mut table = flows.lock().unwrap_or_else(|e| e.into_inner());
@@ -491,6 +520,7 @@ impl TunBridge {
                                 cancel: cancel.clone(),
                                 reset,
                                 half_open: true,
+                                waiting_for_exit,
                                 // The configured route may fall back to L4.
                                 // Physical-generation invalidation starts only
                                 // after a real direct socket is established.
@@ -521,13 +551,24 @@ impl TunBridge {
                     jobs.spawn(tracked_flows.track_future(async move {
                         let _permit = permit;
                         let result = run_tcp(
-                            listener, key, route, &services, &resolver, &budget, &cancel, &guard,
+                            listener,
+                            key,
+                            route,
+                            &services,
+                            &resolver,
+                            &budget,
+                            &cancel,
+                            &guard,
+                            deferred_syn,
                         )
                         .await;
                         if result.is_err() {
                             guard.reset();
                         }
                     }));
+                    if waiting_for_exit {
+                        continue;
+                    }
                     gateway
                 };
                 let mut packet = packet
@@ -602,6 +643,17 @@ struct FlowGuard {
     replies: MeasuredSender,
 }
 impl FlowGuard {
+    fn release_syn(&self) -> Result<(), ()> {
+        let mut table = self.table.lock().unwrap_or_else(|e| e.into_inner());
+        let mapping = table
+            .forward
+            .get_mut(&self.key)
+            .filter(|m| m.id == self.id && !m.cancel.is_cancelled())
+            .ok_or(())?;
+        mapping.waiting_for_exit = false;
+        Ok(())
+    }
+
     fn outbound(&self, stream: &RoutedTcpStream) {
         if let Some(mapping) = self
             .table
@@ -643,6 +695,9 @@ impl FlowGuard {
             && mapping.id == self.id
             && let Some(packet) = mapping.reset.response()
         {
+            if mapping.waiting_for_exit && mapping.cancel.is_cancelled() {
+                return;
+            }
             let _ = self.replies.try_send(packet);
         }
     }
@@ -681,7 +736,25 @@ async fn run_tcp(
     budget: &Arc<BufferBudget>,
     cancellation: &CancellationToken,
     guard: &FlowGuard,
+    deferred_syn: Option<(crate::packet_pipe::PacketSender, Bytes)>,
 ) -> Result<(), ()> {
+    let dial = || async {
+        tokio::select! {
+            _ = cancellation.cancelled() => Err(()),
+            result = timeout(Duration::from_secs(10), connect_target(key.remote, route, services)) => result.map_err(|_| ())?,
+        }
+    };
+    let connected = if let Some((sender, syn)) = deferred_syn {
+        let remote = dial().await?;
+        guard.release_syn()?;
+        tokio::select! {
+            _ = cancellation.cancelled() => return Err(()),
+            sent = sender.send_owned_checked(syn) => if !sent { return Err(()); },
+        }
+        Some(remote)
+    } else {
+        None
+    };
     let mut local = tokio::select! { _ = cancellation.cancelled() => return Err(()), accepted = timeout(Duration::from_secs(10), listener.accept(key.client)) => accepted.map_err(|_| ())?.map_err(|_| ())? };
     guard.accepted();
     local.observe(guard.stats.performance.clone());
@@ -699,9 +772,9 @@ async fn run_tcp(
     let _relay = budget
         .reserve_admission(Limits::platform().relay * 2)
         .ok_or(())?;
-    let mut remote = tokio::select! {
-        _ = cancellation.cancelled() => return Err(()),
-        result = timeout(Duration::from_secs(10), connect_target(key.remote, route, services)) => result.map_err(|_| ())??,
+    let mut remote = match connected {
+        Some(stream) => stream,
+        None => dial().await?,
     };
     guard.outbound(&remote);
     let transfer = async {

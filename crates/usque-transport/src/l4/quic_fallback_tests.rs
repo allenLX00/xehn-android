@@ -127,6 +127,7 @@ struct WebProxyPeer {
     remote: SocketAddr,
     targets: Arc<Mutex<Vec<TcpTarget>>>,
     udp_commands: Arc<AtomicUsize>,
+    refused: Arc<AtomicUsize>,
 }
 #[async_trait]
 impl TcpDialer for WebProxyPeer {
@@ -147,6 +148,7 @@ impl TcpDialer for WebProxyPeer {
         let remote = self.remote;
         let targets = self.targets.clone();
         let udp_commands = self.udp_commands.clone();
+        let refused = self.refused.clone();
         let cancel = cancel.clone();
         tokio::spawn(async move {
             let work = async {
@@ -155,6 +157,11 @@ impl TcpDialer for WebProxyPeer {
                     while !header.ends_with(b"\r\n\r\n") {
                         header.push(peer.read_u8().await?);
                         assert!(header.len() <= 4096);
+                    }
+                    if header.starts_with(b"CONNECT [2001:db8::8]:443 ") {
+                        refused.fetch_add(1, Ordering::AcqRel);
+                        peer.write_all(b"HTTP/1.1 502 Bad Gateway\r\n\r\n").await?;
+                        return Ok(());
                     }
                     assert!(
                         header.starts_with(format!("CONNECT {remote} HTTP/1.1\r\n").as_bytes())
@@ -187,7 +194,13 @@ impl TcpDialer for WebProxyPeer {
                         }
                         _ => panic!("numeric final target expected"),
                     };
-                    assert_eq!(SocketAddr::new(address, peer.read_u16().await?), remote);
+                    let target = SocketAddr::new(address, peer.read_u16().await?);
+                    if target == "[2001:db8::8]:443".parse::<SocketAddr>().unwrap() {
+                        refused.fetch_add(1, Ordering::AcqRel);
+                        peer.write_all(&[5, 8, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+                        return Ok(());
+                    }
+                    assert_eq!(target, remote);
                     // UDP ASSOCIATE would be rejected by this TCP-only proxy.
                     assert_eq!(udp_commands.load(Ordering::Acquire), 0);
                     peer.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
@@ -238,6 +251,7 @@ async fn real_quic_rejection_allows_tls_http2_through_http_and_tcp_only_socks_ex
                 remote,
                 targets: Arc::default(),
                 udp_commands: Arc::default(),
+                refused: Arc::default(),
             });
             let cancel = CancellationToken::new();
             let (_health, health) = watch::channel(RuntimeHealth::Connected {
@@ -359,6 +373,31 @@ async fn real_quic_rejection_allows_tls_http2_through_http_and_tcp_only_socks_ex
             assert_eq!(metrics.snapshot().udp_rejected, 1);
             assert_eq!(peer.udp_commands.load(Ordering::Acquire), 0);
             assert!(peer.targets.lock().unwrap().is_empty());
+            if remote.is_ipv4() {
+                // Model a dual-stack app trying an unsupported IPv6 target first.
+                // Its first TCP response must be a reset, never a local SYN-ACK.
+                let mut syn = vec![0; 20];
+                syn[..2].copy_from_slice(&local.port().to_be_bytes());
+                syn[2..4].copy_from_slice(&remote.port().to_be_bytes());
+                syn[12] = 0x50;
+                syn[13] = 2;
+                let syn = ip_packet(
+                    "fd00::2".parse().unwrap(),
+                    "2001:db8::8".parse().unwrap(),
+                    6,
+                    syn,
+                );
+                io.send_owned_packet(syn).await.unwrap();
+                let reply = timeout(Duration::from_secs(1), io.receive_packet())
+                    .await
+                    .unwrap()
+                    .unwrap();
+                let meta = crate::direct_gateway::NatPacket::parse(&reply).unwrap();
+                assert_eq!(meta.protocol, 6);
+                assert_eq!(reply[meta.transport_offset + 13], 0x14);
+                assert!(super::tun_wire::valid_transport(&reply, &meta));
+                assert_eq!(peer.refused.load(Ordering::Acquire), 1);
+            }
             // Explicit test-client fallback, using the same memory TUN for TCP.
             let (stack, mut pipe) = crate::netstack::bounded_piped_with_capacity(
                 Config {

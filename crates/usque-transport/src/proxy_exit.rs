@@ -173,6 +173,13 @@ impl ProxyDialer {
 
 #[async_trait]
 impl TcpDialer for ProxyDialer {
+    fn is_remote_proxy(&self) -> bool {
+        // Psiphon's in-process SOCKS listener has no remote proxy hop.
+        self.config
+            .endpoint
+            .address()
+            .is_none_or(|addr| !addr.ip().is_loopback())
+    }
     fn session_generation(&self) -> Option<u64> {
         self.network.session_generation()
     }
