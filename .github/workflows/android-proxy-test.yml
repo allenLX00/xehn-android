@@ -1,0 +1,202 @@
+name: XEHN Android R15 proxy test
+
+on:
+  push:
+    branches: [fix/android-r15-proxy-connect]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-proxy-test-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CMAKE_GENERATOR: Ninja
+  FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
+  FLUTTER_VERSION: 3.44.7
+  USQUE_ANDROID_APPLICATION_ID: io.github.georgexie2333.usque.r15proxytest
+
+jobs:
+  android-proxy-test:
+    name: Android arm64 proxy test APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify vendored native sources and notices
+        run: python tool/check_openvpn_sources.py
+
+      - name: Install Java
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Flutter from pinned commit
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" init
+          git -C "$RUNNER_TEMP/flutter" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 origin \
+            "refs/tags/$FLUTTER_VERSION:refs/tags/$FLUTTER_VERSION"
+          git -C "$RUNNER_TEMP/flutter" checkout --detach "refs/tags/$FLUTTER_VERSION"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned Rust and Android toolchains
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal --component clippy
+          rustup default 1.97.1
+          rustup target add \
+            aarch64-linux-android \
+            armv7-linux-androideabi \
+            x86_64-linux-android
+          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$android_sdk"
+          sdkmanager="$android_sdk/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1"
+
+      - name: Clippy Android Rust
+        shell: pwsh
+        run: ./tool/build_android_rust.ps1 -AbiFilter arm64-v8a -CargoAction clippy
+
+      - name: Resolve locked Flutter packages
+        working-directory: apps/usque_gui
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+
+      - name: Create ephemeral build-only signing identity
+        env:
+          STORE_PASSWORD: usque-build-only-password
+        run: |
+          set -euo pipefail
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/usque-build-only.jks" \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$STORE_PASSWORD" \
+            -alias usque-build-only \
+            -keyalg RSA \
+            -keysize 3072 \
+            -validity 1 \
+            -dname "CN=Untrusted Usque CI Build, O=Usque Development, C=XX"
+
+      - name: Distinguish the test launcher from the installed R15
+        run: |
+          sed -i 's/android:label="Usque"/android:label="XEHN R15 Test"/g' apps/usque_gui/android/app/src/main/AndroidManifest.xml
+
+      - name: Build test APK in release mode (arm64-v8a)
+        working-directory: apps/usque_gui
+        env:
+          USQUE_ANDROID_ABI: arm64-v8a
+          USQUE_ANDROID_KEYSTORE: ${{ runner.temp }}/usque-build-only.jks
+          USQUE_ANDROID_STORE_PASSWORD: usque-build-only-password
+          USQUE_ANDROID_KEY_ALIAS: usque-build-only
+          USQUE_ANDROID_KEY_PASSWORD: usque-build-only-password
+        run: |
+          set -euo pipefail
+          # XEHN R13 的 release 仅支持 arm64-v8a：build.gradle.kts 的 defaultConfig 已用
+          # ndk.abiFilters 固定 arm64-v8a，不能再加 --split-per-abi（AGP 报
+          # "Conflicting configuration : 'arm64-v8a' in ndk abiFilters cannot be present
+          # when splits abi filters are set"）。单目标构建产出 app-release.apk，
+          # versionCode = 32*1000 + 0 = 32000。
+          flutter --suppress-analytics build apk \
+            --release \
+            --target-platform android-arm64 \
+            --no-pub
+
+      - name: Verify APK architecture and release hygiene
+        run: |
+          set -euo pipefail
+          android_sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$android_sdk"
+          apksigner="$android_sdk/build-tools/36.0.0/apksigner"
+          test -x "$apksigner"
+          apk=apps/usque_gui/build/app/outputs/flutter-apk/app-release.apk
+          test -s "$apk"
+          base_version_code="$(sed -nE 's/^version: [^+]+\+([0-9]+)\r?$/\1/p' apps/usque_gui/pubspec.yaml)"
+          [[ "$base_version_code" =~ ^[1-9][0-9]*$ ]]
+          python tool/verify_android_apk.py --apk "$apk" \
+            --abis arm64-v8a \
+            --version-code "$((base_version_code * 1000))" \
+            --aapt2 "$android_sdk/build-tools/36.0.0/aapt2" \
+            --zipalign "$android_sdk/build-tools/36.0.0/zipalign"
+          "$android_sdk/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/proxy-badging.txt"
+          grep -F "package: name='$USQUE_ANDROID_APPLICATION_ID'" "$RUNNER_TEMP/proxy-badging.txt"
+          grep -F "application-label:'XEHN R15 Test'" "$RUNNER_TEMP/proxy-badging.txt"
+          entries="$RUNNER_TEMP/app-release.apk.entries"
+          unzip -Z1 "$apk" > "$entries"
+          actual_abis="$(
+            sed -nE 's#^lib/([^/]+)/.*#\1#p' "$entries" |
+              sort -u |
+              paste -sd ' ' -
+          )"
+          test "$actual_abis" = "arm64-v8a" || {
+            echo "Unexpected ABI set in $apk: $actual_abis" >&2
+            exit 1
+          }
+          grep -q "^lib/arm64-v8a/libusque_android\.so$" "$entries"
+          if grep -Eq 'kernel_blob\.bin|libVkLayer_khronos_validation\.so' "$entries"; then
+            echo "$apk contains a forbidden debug artifact." >&2
+            exit 1
+          fi
+          while IFS= read -r library; do
+            extracted="$RUNNER_TEMP/$(tr '/.' '__' <<<"$library")"
+            unzip -p "$apk" "$library" > "$extracted"
+            sections="$extracted.sections"
+            readelf --sections "$extracted" > "$sections"
+            if grep -q '\.debug_info' "$sections"; then
+              echo "$library contains debug information." >&2
+              exit 1
+            fi
+          done < <(grep '/libusque_android\.so$' "$entries")
+          "$apksigner" verify --verbose --print-certs "$apk"
+          echo "ANDROID_BUILD_OK=$apk"
+
+      - name: Package test APK and checksums
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/android-release"
+          mkdir -p "$output"
+          source_dir=apps/usque_gui/build/app/outputs/flutter-apk
+          cp "$source_dir/app-release.apk" \
+            "$output/XEHN-Android-r15-proxy-test-arm64-v8a.apk"
+          (cd "$output" && sha256sum *.apk > SHA256SUMS.txt)
+          cat "$output/SHA256SUMS.txt"
+
+      - name: Upload Android test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xehn-android-r15-proxy-test
+          path: ${{ runner.temp }}/android-release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  proxy-regression:
+    name: HTTP and SOCKS5 transport tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run in-memory DNS, CONNECT and TUN tests
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal
+          rustup default 1.97.1
+          cargo test --locked -p usque-transport --features wireguard --lib -- \
+            final_dns::tests:: l4::quic_fallback_tests:: proxy_exit::tests::
