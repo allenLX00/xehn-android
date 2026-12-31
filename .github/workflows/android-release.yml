@@ -17,8 +17,8 @@ env:
   CMAKE_GENERATOR: Ninja
   FLUTTER_COMMIT: 84fc5cbb223bc12f83d65b647ff8a56caf779ffd
   FLUTTER_VERSION: 3.44.7
-  RELEASE_TAG: r15
-  RELEASE_TITLE: XEHN Android R15
+  RELEASE_TAG: vora-r15
+  RELEASE_TITLE: VORA Android R15
 
 jobs:
   android-release:
@@ -108,7 +108,7 @@ jobs:
           # ndk.abiFilters 固定 arm64-v8a，不能再加 --split-per-abi（AGP 报
           # "Conflicting configuration : 'arm64-v8a' in ndk abiFilters cannot be present
           # when splits abi filters are set"）。单目标构建产出 app-release.apk，
-          # versionCode = 32*1000 + 0 = 32000。
+          # versionCode = 33*1000 + 0 = 33000。
           flutter --suppress-analytics build apk \
             --release \
             --target-platform android-arm64 \
@@ -191,7 +191,7 @@ jobs:
 
           由 GitHub Actions 从源码构建的 Release APK（arm64-v8a；本版本仅支持 arm64-v8a）。
           APK 使用 CI 临时构建签名密钥签名，不是正式发布密钥；校验值见 SHA256SUMS.txt。
-          对齐 Windows v4.6.14：WARP 多流聚合测速口径、近期成功中继预筛名额、缓存写入错误日志。
+          VORA 品牌与 UI 重构（珊瑚红 Squircle V 标、曜黑/纯白双主题）；包含自定义出口 DNS 修复。
           EOF
           assets=("$output"/XEHN-Android-*.apk "$output/SHA256SUMS.txt")
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

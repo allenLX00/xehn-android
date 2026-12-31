@@ -83,30 +83,30 @@ class UsqueColors {
   /// Legacy alias for the light brand accent; themed decoration uses tokens.
   static const Color orange = ember;
 
-  /// Interactive accent, light theme. Reaches 4.5:1 on white.
-  static const Color ember = Color(0xFFC2500C);
+  /// VORA Coral-Red interactive accent, light theme.
+  static const Color ember = Color(0xFFE63928);
 
-  /// Interactive accent, dark theme.
-  static const Color emberLight = Color(0xFFFFA45C);
+  /// VORA Coral-Red interactive accent, dark theme.
+  static const Color emberLight = Color(0xFFFF4D3D);
 
-  static const Color ink = Color(0xFF1C1B18);
-  static const Color canvas = Color(0xFFF5F4F1);
-  static const Color canvasDark = Color(0xFF0E0E10);
+  static const Color ink = Color(0xFF09090B);
+  static const Color canvas = Color(0xFFFFFFFF);
+  static const Color canvasDark = Color(0xFF09090B);
 
-  static const Color success = Color(0xFF128257);
-  static const Color successLight = Color(0xFF4ADE9C);
-  static const Color caution = Color(0xFFA15C00);
-  static const Color cautionLight = Color(0xFFF2B24C);
-  static const Color danger = Color(0xFFB3261E);
-  static const Color dangerLight = Color(0xFFFFB4AB);
+  static const Color success = Color(0xFF16A34A);
+  static const Color successLight = Color(0xFF22C55E);
+  static const Color caution = Color(0xFFD97706);
+  static const Color cautionLight = Color(0xFFF59E0B);
+  static const Color danger = Color(0xFFDC2626);
+  static const Color dangerLight = Color(0xFFEF4444);
 
-  static const Color inbound = Color(0xFF17708C);
-  static const Color inboundLight = Color(0xFF7FCEE8);
+  /// Download metric (VORA warm amber).
+  static const Color inbound = Color(0xFFEA580C);
+  static const Color inboundLight = Color(0xFFFF8A00);
 
-  /// Upload traffic. A violet hue keeps data apart from the orange interactive
-  /// accent; contrast on each canvas matches [inbound].
-  static const Color outbound = Color(0xFF7A4CC9);
-  static const Color outboundLight = Color(0xFFC4A5FF);
+  /// Upload metric (VORA coral-red).
+  static const Color outbound = Color(0xFFE63928);
+  static const Color outboundLight = Color(0xFFFF4D3D);
 
   /// Legacy alias; new code should use [caution].
   static const Color warning = caution;
@@ -222,31 +222,31 @@ class UsqueTokens extends ThemeExtension<UsqueTokens> {
 
   static const UsqueTokens _light = UsqueTokens(
     canvas: UsqueColors.canvas,
-    hairline: Color(0xFFE4E1DA),
-    hairlineStrong: Color(0xFFCFCABF),
+    hairline: Color(0xFFE4E4E7),
+    hairlineStrong: Color(0xFFD4D4D8),
     brand: UsqueColors.ember,
-    brandSoft: Color(0xFFFFEDDD),
+    brandSoft: Color(0xFFFFF1F0),
     success: UsqueColors.success,
     caution: UsqueColors.caution,
     danger: UsqueColors.danger,
     inbound: UsqueColors.inbound,
     outbound: UsqueColors.outbound,
-    ringTrack: Color(0xFFD8D4CB),
+    ringTrack: Color(0xFFD4D4D8),
     tint: 0.12,
   );
 
   static const UsqueTokens _dark = UsqueTokens(
     canvas: UsqueColors.canvasDark,
-    hairline: Color(0xFF2A2A2F),
-    hairlineStrong: Color(0xFF3C3C43),
+    hairline: Color(0xFF27272A),
+    hairlineStrong: Color(0xFF3F3F46),
     brand: UsqueColors.emberLight,
-    brandSoft: Color(0xFF2A1A0E),
+    brandSoft: Color(0xFF2A1514),
     success: UsqueColors.successLight,
     caution: UsqueColors.cautionLight,
     danger: UsqueColors.dangerLight,
     inbound: UsqueColors.inboundLight,
     outbound: UsqueColors.outboundLight,
-    ringTrack: Color(0xFF35353B),
+    ringTrack: Color(0xFF27272A),
     tint: 0.16,
   );
 }
@@ -262,74 +262,74 @@ class UsqueTheme {
     brightness: Brightness.light,
     primary: UsqueColors.ember,
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFFFE7D6),
-    onPrimaryContainer: Color(0xFF5C2200),
-    secondary: Color(0xFF7A5A3C),
+    primaryContainer: Color(0xFFFFE4E2),
+    onPrimaryContainer: Color(0xFF5C110B),
+    secondary: Color(0xFFEA580C),
     onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFF3E8DC),
-    onSecondaryContainer: Color(0xFF3B2712),
+    secondaryContainer: Color(0xFFFFEDD5),
+    onSecondaryContainer: Color(0xFF431407),
     tertiary: UsqueColors.inbound,
     onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFFD5EAF2),
-    onTertiaryContainer: Color(0xFF06364A),
+    tertiaryContainer: Color(0xFFFFEDD5),
+    onTertiaryContainer: Color(0xFF431407),
     error: UsqueColors.danger,
     onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFBE6E4),
-    onErrorContainer: Color(0xFF7A1710),
+    errorContainer: Color(0xFFFEE2E2),
+    onErrorContainer: Color(0xFF7F1D1D),
     surface: Color(0xFFFFFFFF),
     onSurface: UsqueColors.ink,
-    onSurfaceVariant: Color(0xFF5D5A52),
-    surfaceDim: Color(0xFFE7E4DD),
+    onSurfaceVariant: Color(0xFF52525B),
+    surfaceDim: Color(0xFFE4E4E7),
     surfaceBright: Color(0xFFFFFFFF),
     surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFFAF9F6),
-    surfaceContainer: Color(0xFFF3F1EC),
-    surfaceContainerHigh: Color(0xFFEDEBE4),
-    surfaceContainerHighest: Color(0xFFE7E4DC),
-    outline: Color(0xFF8E8A80),
-    outlineVariant: Color(0xFFE4E1DA),
+    surfaceContainerLow: Color(0xFFFAFAFA),
+    surfaceContainer: Color(0xFFF4F4F5),
+    surfaceContainerHigh: Color(0xFFECECEF),
+    surfaceContainerHighest: Color(0xFFE4E4E7),
+    outline: Color(0xFF71717A),
+    outlineVariant: Color(0xFFE4E4E7),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFF31302C),
-    onInverseSurface: Color(0xFFF5F3EE),
-    inversePrimary: Color(0xFFFFB783),
+    inverseSurface: Color(0xFF18181B),
+    onInverseSurface: Color(0xFFF4F4F5),
+    inversePrimary: Color(0xFFFF8A80),
     surfaceTint: Color(0x00000000),
   );
 
   static const ColorScheme _darkScheme = ColorScheme(
     brightness: Brightness.dark,
     primary: UsqueColors.emberLight,
-    onPrimary: Color(0xFF441800),
-    primaryContainer: Color(0xFF6B2C00),
-    onPrimaryContainer: Color(0xFFFFDBC4),
-    secondary: Color(0xFFD9C3AC),
-    onSecondary: Color(0xFF3B2712),
-    secondaryContainer: Color(0xFF2E241A),
-    onSecondaryContainer: Color(0xFFF3E8DC),
+    onPrimary: Color(0xFFFFFFFF),
+    primaryContainer: Color(0xFF3A1614),
+    onPrimaryContainer: Color(0xFFFFDAD6),
+    secondary: Color(0xFFFF8A00),
+    onSecondary: Color(0xFF09090B),
+    secondaryContainer: Color(0xFF2E1E0B),
+    onSecondaryContainer: Color(0xFFFFE4C4),
     tertiary: UsqueColors.inboundLight,
-    onTertiary: Color(0xFF00363F),
-    tertiaryContainer: Color(0xFF124E5F),
-    onTertiaryContainer: Color(0xFFCDEBF6),
+    onTertiary: Color(0xFF09090B),
+    tertiaryContainer: Color(0xFF2E1E0B),
+    onTertiaryContainer: Color(0xFFFFE4C4),
     error: UsqueColors.dangerLight,
-    onError: Color(0xFF690005),
-    errorContainer: Color(0xFF6B1F1A),
+    onError: Color(0xFFFFFFFF),
+    errorContainer: Color(0xFF3B1214),
     onErrorContainer: Color(0xFFFFDAD6),
-    surface: Color(0xFF18181A),
-    onSurface: Color(0xFFECEAE6),
-    onSurfaceVariant: Color(0xFFA5A29B),
-    surfaceDim: Color(0xFF0E0E10),
-    surfaceBright: Color(0xFF2A2A2E),
-    surfaceContainerLowest: Color(0xFF121213),
-    surfaceContainerLow: Color(0xFF1A1A1D),
-    surfaceContainer: Color(0xFF1F1F23),
-    surfaceContainerHigh: Color(0xFF26262A),
-    surfaceContainerHighest: Color(0xFF2D2D32),
-    outline: Color(0xFF6E6B65),
-    outlineVariant: Color(0xFF2A2A2F),
+    surface: Color(0xFF111114),
+    onSurface: Color(0xFFF4F4F5),
+    onSurfaceVariant: Color(0xFFA1A1AA),
+    surfaceDim: Color(0xFF09090B),
+    surfaceBright: Color(0xFF27272A),
+    surfaceContainerLowest: Color(0xFF09090B),
+    surfaceContainerLow: Color(0xFF111114),
+    surfaceContainer: Color(0xFF16161A),
+    surfaceContainerHigh: Color(0xFF1C1C21),
+    surfaceContainerHighest: Color(0xFF24242A),
+    outline: Color(0xFF52525B),
+    outlineVariant: Color(0xFF27272A),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFFECEAE6),
-    onInverseSurface: Color(0xFF1C1B18),
+    inverseSurface: Color(0xFFF4F4F5),
+    onInverseSurface: Color(0xFF09090B),
     inversePrimary: UsqueColors.ember,
     surfaceTint: Color(0x00000000),
   );

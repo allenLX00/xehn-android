@@ -30,15 +30,15 @@ class HomePhoneHeader extends StatelessWidget {
     return Row(
       children: [
         Semantics(
-          label: 'Usque',
+          label: 'VORA',
           header: true,
           excludeSemantics: true,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const XehnMark(size: 40),
+              const XehnMark(size: 38),
               const SizedBox(width: UsqueSpace.s),
-              Text('Usque', style: theme.textTheme.titleLarge),
+              Text('VORA', style: theme.textTheme.titleLarge),
             ],
           ),
         ),
