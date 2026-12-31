@@ -154,6 +154,10 @@ where
     .await
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "bounded DNS racing carries both the per-attempt and whole-question budgets"
+)]
 async fn query_with_pending<S: Copy, T, F, Fut, R>(
     servers: &[S],
     deadline: Instant,
@@ -258,7 +262,12 @@ mod tests {
                 |family, expires| async move {
                     if family == 6 {
                         assert_eq!(start.elapsed(), Duration::from_millis(250));
-                        assert_eq!(expires, start + Duration::from_millis(2250));
+                        let expected = if via_proxy {
+                            deadline
+                        } else {
+                            start + Duration::from_millis(2250)
+                        };
+                        assert_eq!(expires, expected);
                         return Err("unsupported address family".into());
                     }
                     tokio::time::sleep(Duration::from_millis(2320)).await;
