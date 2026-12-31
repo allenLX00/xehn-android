@@ -78,6 +78,47 @@ pub const WARP_SPEED_PROBE_BYTES: usize = 256 * 1024;
 /// Whole-probe budget for the WARP aggregate speed probe.
 pub const WARP_SPEED_PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Windows v4.6.15 custom-exit verification payload and timeout.
+pub const CUSTOM_EXIT_SPEED_PROBE_BYTES: usize = 512 * 1024;
+pub const CUSTOM_EXIT_SPEED_PROBE_TIMEOUT: Duration = Duration::from_secs(25);
+/// A custom exit below this rate is usable but gets re-tested against the
+/// fastest WARP fronts; the best successful attempt is always kept.
+pub const CUSTOM_EXIT_MIN_BPS: u64 = 384 * 1024;
+pub const CUSTOM_EXIT_MAX_ATTEMPTS: usize = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CustomExitDecision {
+    /// First/second attempt was below the threshold; try the next fastest
+    /// WARP front before committing the system tunnel.
+    Retry,
+    /// Commit the best measured attempt (fast enough, or the retry budget
+    /// is exhausted). `attempt` is zero-based into the attempts slice.
+    Accept { attempt: usize, bps: u64 },
+}
+
+/// Decide whether a custom exit needs another attempt. Measurements are
+/// appended after each successful verification; failed attempts are simply
+/// not appended. A fast latest attempt is accepted immediately; otherwise
+/// up to `CUSTOM_EXIT_MAX_ATTEMPTS` probes are tried and the fastest one is
+/// kept, even if the final attempt was slower or failed.
+pub fn choose_custom_exit(attempts: &[u64]) -> Option<CustomExitDecision> {
+    let (fastest_index, fastest_bps) = attempts
+        .iter()
+        .copied()
+        .enumerate()
+        .max_by_key(|(_, bps)| *bps)?;
+    if attempts.last().copied().unwrap_or(0) >= CUSTOM_EXIT_MIN_BPS
+        || attempts.len() >= CUSTOM_EXIT_MAX_ATTEMPTS
+    {
+        Some(CustomExitDecision::Accept {
+            attempt: fastest_index,
+            bps: fastest_bps,
+        })
+    } else {
+        Some(CustomExitDecision::Retry)
+    }
+}
+
 /// Convert a median per-stream sample into the aggregate capacity of the
 /// concurrent streams (Windows v4.6.14 `aggregateStreamMbps`). A non-positive
 /// or non-finite sample stays zero; a non-positive stream count is treated as
@@ -777,5 +818,41 @@ mod tests {
         assert_eq!(median_bps(&[1, 9, 5]), 5);
         assert_eq!(median_bps(&[4, 1, 3, 2]), 2);
         assert_eq!(median_bps(&[u64::MAX, u64::MAX]), u64::MAX);
+    }
+
+    #[test]
+    fn custom_exit_is_fast_enough_or_retries_best_of_three() {
+        assert_eq!(choose_custom_exit(&[]), None);
+        assert_eq!(
+            choose_custom_exit(&[CUSTOM_EXIT_MIN_BPS]),
+            Some(CustomExitDecision::Accept {
+                attempt: 0,
+                bps: CUSTOM_EXIT_MIN_BPS
+            })
+        );
+        assert_eq!(
+            choose_custom_exit(&[71 * 1024]),
+            Some(CustomExitDecision::Retry)
+        );
+        assert_eq!(
+            choose_custom_exit(&[71 * 1024, 95 * 1024]),
+            Some(CustomExitDecision::Retry)
+        );
+        // Third attempt is slower: keep the best earlier attempt (95 KB/s).
+        assert_eq!(
+            choose_custom_exit(&[71 * 1024, 95 * 1024, 50 * 1024]),
+            Some(CustomExitDecision::Accept {
+                attempt: 1,
+                bps: 95 * 1024
+            })
+        );
+        // A later fast attempt stops retrying immediately.
+        assert_eq!(
+            choose_custom_exit(&[71 * 1024, 489 * 1024]),
+            Some(CustomExitDecision::Accept {
+                attempt: 1,
+                bps: 489 * 1024
+            })
+        );
     }
 }

@@ -2,6 +2,7 @@
 //! host-network fallback and keeps the outer account identity unchanged.
 mod registration;
 pub(crate) mod registration_tls;
+pub mod scanner;
 #[cfg(test)]
 mod tests;
 use crate::{
