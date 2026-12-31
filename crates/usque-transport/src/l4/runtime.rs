@@ -259,12 +259,25 @@ impl L4Runtime {
                 "Final proxy DNS configured"
             );
         }
-        let resolver = Resolver::for_streams(
+        let remote_proxy = client
+            .proxy
+            .as_ref()
+            .is_some_and(|proxy| proxy.is_remote_proxy());
+        let auto_proxy_dns = client.proxy.as_ref().is_some_and(|proxy| {
+            proxy.is_remote_proxy()
+                && proxy.config.dns_transport == usque_core::chain_exit::ProxyDnsTransport::Auto
+        });
+        let mut resolver = Resolver::for_streams(
             dns.clone(),
             servers,
             profile.proxy.dns_mode,
             protector.clone(),
         );
+        if remote_proxy {
+            resolver = resolver
+                .with_timeout(crate::dns::REMOTE_PROXY_DNS_TIMEOUT)
+                .with_tcp_dns_fallback(auto_proxy_dns);
+        }
         let resolver = if client.proxy.is_some() {
             resolver.with_doh(doh)
         } else {

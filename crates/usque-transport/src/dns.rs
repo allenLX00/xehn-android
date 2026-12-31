@@ -16,6 +16,13 @@ use crate::port_allocator::next_udp_port;
 use crate::socket::SocketProtector;
 
 const DNS_TIMEOUT: Duration = Duration::from_secs(4);
+/// A remote HTTP/SOCKS5 exit adds WARP, proxy authentication and CONNECT
+/// before the DNS exchange. Give the first query a budget that covers that
+/// cold double-hop handshake instead of discarding a viable exit after 4 s.
+pub(crate) const REMOTE_PROXY_DNS_TIMEOUT: Duration = Duration::from_secs(12);
+/// When Auto DNS races DoH and TCP, leave part of the remote-proxy budget for
+/// the TCP fallback so a slow DoH handshake cannot consume the whole query.
+const REMOTE_PROXY_DOH_BUDGET: Duration = Duration::from_secs(8);
 const DNS_PORT: u16 = 53;
 const MAX_DNS_PACKET: usize = 4096;
 const MAX_RESULTS: usize = 32;
@@ -39,6 +46,8 @@ pub(crate) struct Resolver {
     protector: Arc<dyn SocketProtector>,
     readiness: Option<Arc<ResolverReadiness>>,
     deferred: Option<crate::tcp::DeferredServices>,
+    timeout: Duration,
+    tcp_dns_fallback: bool,
 }
 
 struct ResolverReadiness {
@@ -65,6 +74,8 @@ impl Resolver {
             protector,
             readiness: None,
             deferred: None,
+            timeout: DNS_TIMEOUT,
+            tcp_dns_fallback: false,
         }
     }
     pub(crate) fn deferred(
@@ -120,6 +131,17 @@ impl Resolver {
             self.mode = ProxyDnsMode::Remote;
         }
         self.final_doh = doh;
+        self
+    }
+    pub(crate) fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+    /// Allow an automatic final-exit DNS query to fall back to TCP DNS when
+    /// the DoH handshake through a remote proxy is too slow. Explicit DoH
+    /// keeps DoH-only behavior.
+    pub(crate) fn with_tcp_dns_fallback(mut self, enabled: bool) -> Self {
+        self.tcp_dns_fallback = enabled;
         self
     }
     /// WARP encryption only changes remote queries. Explicit frontend-local
@@ -178,6 +200,8 @@ impl Resolver {
             protector,
             readiness: None,
             deferred: None,
+            timeout: DNS_TIMEOUT,
+            tcp_dns_fallback: false,
         }
     }
 
@@ -203,6 +227,8 @@ impl Resolver {
             protector,
             readiness: None,
             deferred: None,
+            timeout: DNS_TIMEOUT,
+            tcp_dns_fallback: false,
         }
     }
 
@@ -225,14 +251,15 @@ impl Resolver {
             return crate::tcp::with_ready_budget_tracked(
                 &readiness.health,
                 &readiness.cancellation,
-                DNS_TIMEOUT,
+                self.timeout,
                 Some(&readiness.telemetry),
                 |deadline| self.resolve_ready(name, deadline),
                 |error| TransportError::Dns(error.to_string()),
             )
             .await;
         }
-        self.resolve_ready(name, Instant::now() + DNS_TIMEOUT).await
+        self.resolve_ready(name, Instant::now() + self.timeout)
+            .await
     }
 
     async fn resolve_ready(
@@ -333,7 +360,7 @@ impl Resolver {
                 .with_routing(self.routing.clone())
                 .resolve_candidates(name, deadline);
         }
-        let deadline = deadline.min(Instant::now() + DNS_TIMEOUT);
+        let deadline = deadline.min(Instant::now() + self.timeout);
         match self.mode {
             ProxyDnsMode::Remote | ProxyDnsMode::LocalConfigured => {
                 let make_query = |ipv4| {
@@ -400,11 +427,26 @@ impl Resolver {
         let transaction_id = NEXT_DNS_ID.fetch_add(1, Ordering::Relaxed);
         let query = encode_query(transaction_id, name, query_type)?;
         if let Some(doh) = &self.final_doh {
-            let response = doh
-                .query(&query, deadline)
-                .await
-                .map_err(|error| TransportError::Dns(error.to_string()))?;
-            return self.decode_routed(&query, &response, query_type);
+            let doh_deadline = if self.tcp_dns_fallback && self.stream_dns.is_some() {
+                deadline.min(Instant::now() + REMOTE_PROXY_DOH_BUDGET)
+            } else {
+                deadline
+            };
+            match doh.query(&query, doh_deadline).await {
+                Ok(response) => return self.decode_routed(&query, &response, query_type),
+                Err(error) => {
+                    if !self.tcp_dns_fallback
+                        || self.stream_dns.is_none()
+                        || Instant::now() >= deadline
+                    {
+                        return Err(TransportError::Dns(error.to_string()));
+                    }
+                    tracing::debug!(
+                        %error,
+                        "DoH through remote proxy failed; trying TCP DNS fallback"
+                    );
+                }
+            }
         }
         let query_server = |server, transport, deadline| {
             let query = &query;

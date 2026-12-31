@@ -4,6 +4,14 @@ use std::future::Future;
 use std::time::Duration;
 use tokio::time::{Instant, sleep_until, timeout_at};
 
+/// A remote proxy exit adds WARP, proxy authentication and CONNECT before
+/// TLS/HTTP2 or TCP DNS. Keep the whole query bounded, but long enough for
+/// that cold double-hop handshake to finish.
+const PROXY_DNS_MAX_BUDGET: Duration = Duration::from_secs(12);
+const PROXY_DOH_FIRST_ATTEMPT: Duration = Duration::from_secs(8);
+const PROXY_DOH_BACKUP_ATTEMPT: Duration = Duration::from_secs(4);
+const PROXY_TCP_ATTEMPT: Duration = Duration::from_secs(6);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Transport {
     Udp,
@@ -36,6 +44,7 @@ where
         &candidates,
         deadline,
         limit,
+        Duration::from_secs(4),
         |(server, transport), deadline| attempt(server, transport, deadline),
     )
     .await
@@ -50,7 +59,14 @@ where
     F: FnMut(S, Instant) -> Fut,
     Fut: Future<Output = Result<T, String>>,
 {
-    query_with_limit(servers, deadline, Duration::from_secs(1), query).await
+    query_with_limit(
+        servers,
+        deadline,
+        Duration::from_secs(1),
+        Duration::from_secs(4),
+        query,
+    )
+    .await
 }
 
 /// Stream exits include bounded queueing, proxy authentication and CONNECT
@@ -65,7 +81,16 @@ where
     F: FnMut(S, Instant) -> Fut,
     Fut: Future<Output = Result<T, String>>,
 {
-    query_with_limit(servers, deadline, Duration::from_secs(4), query).await
+    query_with_pending(
+        servers,
+        deadline,
+        [PROXY_TCP_ATTEMPT; 2],
+        PROXY_DNS_MAX_BUDGET,
+        servers.len(),
+        std::future::ready(Vec::new()),
+        query,
+    )
+    .await
 }
 
 /// Keep the first remote proxy connection alive for the question budget:
@@ -83,13 +108,22 @@ where
     Fut: Future<Output = Result<T, String>>,
     R: Future<Output = Vec<S>>,
 {
+    let (limits, max_budget) = if via_proxy {
+        (
+            [PROXY_DOH_FIRST_ATTEMPT, PROXY_DOH_BACKUP_ATTEMPT],
+            PROXY_DNS_MAX_BUDGET,
+        )
+    } else {
+        (
+            [Duration::from_secs(2), Duration::from_secs(2)],
+            Duration::from_secs(4),
+        )
+    };
     query_with_pending(
         servers,
         deadline,
-        [
-            Duration::from_secs(if via_proxy { 4 } else { 2 }),
-            Duration::from_secs(2),
-        ],
+        limits,
+        max_budget,
         usque_core::config::MAX_DIRECT_DNS_BOOTSTRAP_IPS,
         additional,
         query,
@@ -101,6 +135,7 @@ async fn query_with_limit<S: Copy, T, F, Fut>(
     servers: &[S],
     deadline: Instant,
     limit: Duration,
+    max_budget: Duration,
     query: F,
 ) -> Result<T, String>
 where
@@ -111,6 +146,7 @@ where
         servers,
         deadline,
         [limit; 2],
+        max_budget,
         servers.len(),
         std::future::ready(Vec::new()),
         query,
@@ -122,6 +158,7 @@ async fn query_with_pending<S: Copy, T, F, Fut, R>(
     servers: &[S],
     deadline: Instant,
     [mut limit, subsequent_limit]: [Duration; 2],
+    max_budget: Duration,
     max_per_batch: usize,
     additional: R,
     mut query: F,
@@ -131,7 +168,7 @@ where
     Fut: Future<Output = Result<T, String>>,
     R: Future<Output = Vec<S>>,
 {
-    let deadline = deadline.min(Instant::now() + Duration::from_secs(4));
+    let deadline = deadline.min(Instant::now() + max_budget);
     let mut first = None;
     let mut second = None;
     let mut remaining: VecDeque<_> = servers.iter().copied().take(max_per_batch).collect();
@@ -247,7 +284,9 @@ mod tests {
         )
         .await;
         assert!(result.is_err());
-        assert_eq!(start.elapsed(), Duration::from_secs(4));
+        // A remote-proxy DoH attempt may use up to eight seconds, but the
+        // caller's six-second question deadline still wins.
+        assert_eq!(start.elapsed(), Duration::from_secs(6));
     }
 
     #[tokio::test(start_paused = true)]
