@@ -1,349 +1,258 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/usque-readme-banner-dark.png">
-    <img src="assets/branding/usque-readme-banner.png" alt="Usque — Unofficial client compatible with Cloudflare® WARP® services" width="100%">
-  </picture>
+  <img src="assets/branding/vora-logo.png" alt="VORA logo" width="120">
+</p>
+
+<h1 align="center">VORA</h1>
+
+<p align="center">
+  <strong>Two hops, zero friction.</strong><br>
+  纯净两跳，瞬息直达。
 </p>
 
 <p align="center">
-  English
-  ·
-  <a href="README.zh-CN.md">简体中文</a>
-  ·
-  <a href="README.zh-Hant.md">繁體中文</a>
-  ·
-  <a href="README.ja.md">日本語</a>
-  ·
-  <a href="README.ko.md">한국어</a>
-  ·
-  <a href="README.ru.md">Русский</a>
-  ·
-  <a href="README.fa.md">فارسی</a>
+  English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
-  An unofficial client compatible with Cloudflare® WARP® services for Windows, macOS, Linux and Android / Android TV,<br>
-  with a native Flutter interface and a Rust MASQUE engine.
+  <img alt="Release vora-r15" src="https://img.shields.io/badge/release-vora--r15-FF4D3D?style=for-the-badge">
+  <img alt="Android arm64-v8a" src="https://img.shields.io/badge/platform-Android%20arm64--v8a-FF7A00?style=for-the-badge">
+  <img alt="Version 2.0.0+33" src="https://img.shields.io/badge/version-2.0.0%2B33-09090B?style=for-the-badge">
+  <a href="LICENSE.md"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-FF4D3D?style=for-the-badge"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/GeorgeXie2333/usque-app?style=for-the-badge&label=Download&color=C2500C"></a>
+  <sub>Independent project. Not affiliated with, sponsored by, or endorsed by Cloudflare, Inc.</sub>
 </p>
-
-<p align="center">
-  <a href="https://github.com/GeorgeXie2333/usque-app/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/GeorgeXie2333/usque-app/total?color=C2500C"></a>
-  <img alt="Platforms: Windows, macOS, Linux, Android" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555555">
-  <a href="LICENSE.md"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-C2500C.svg"></a>
-</p>
-
-<p align="center">
-  <sub>An independent project. Not affiliated with, sponsored by, or endorsed by Cloudflare, Inc.</sub>
-</p>
-
-<table>
-  <tr>
-    <td align="center" valign="top">
-      <p><strong>Windows</strong></p>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-windows-home-dark.png">
-        <img src="assets/screenshots/usque-windows-home.png" alt="Usque Home on Windows" width="720">
-      </picture>
-    </td>
-    <td align="center" valign="top">
-      <p><strong>Android</strong></p>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-android-connect-dark.gif">
-        <img src="assets/screenshots/usque-android-connect.gif" alt="Usque connecting on Android" width="280">
-      </picture>
-    </td>
-  </tr>
-</table>
-
-<p align="center"><sub>English interface previews rendered from the current source with sample data.</sub></p>
-
-## Overview
-
-- **Performance** — a Rust MASQUE engine over HTTP/3 with automatic HTTP/2 fallback, batched UDP I/O on Android and Linux, a larger UDP receive buffer on Windows and Android, and selectable congestion control including BBRv2 and experimental BBRv3.
-- **VPN and local proxies** — system VPN (TUN), SOCKS5 and HTTP proxy share one WARP connection and can run together.
-- **Chain proxy** — leave WARP through OpenVPN, WireGuard, Proton VPN, VPN Gate, HTTP or SOCKS5.
-- **Routing and ad blocking** — DIRECT / REJECT / PROXY rules for domains and CIDRs, Ads rules and country-based direct routing.
-- **Encrypted DNS** — DoH or DoT for the WARP exit and for direct-rule queries.
-- **Network diagnostics** — latency, packet loss and 60-second trends, with deep checks only after confirmation.
-- **Scenes** — save common network setups in **Profiles** and switch between them.
-- **Privacy** — a server-key check that cannot be skipped, system credential stores, redacted local diagnostics and no analytics.
-- **Platform integration** — Windows tray, Android Quick Settings tile and TV navigation; 21 languages with light and dark themes.
-
-## Screens
-
-<table>
-  <tr>
-    <td align="center" valign="top" width="25%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-scenes-dark.png">
-        <img src="assets/screenshots/usque-gallery-scenes.png" alt="Scenes in Profiles" width="200">
-      </picture>
-      <br><strong>Scenes</strong>
-      <br><sub>Switch saved network setups</sub>
-    </td>
-    <td align="center" valign="top" width="25%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-chain-dark.png">
-        <img src="assets/screenshots/usque-gallery-chain.png" alt="Chain proxy with a WireGuard exit" width="200">
-      </picture>
-      <br><strong>Chain proxy</strong>
-      <br><sub>OpenVPN, WireGuard and proxy exits</sub>
-    </td>
-    <td align="center" valign="top" width="25%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-routing-dark.png">
-        <img src="assets/screenshots/usque-gallery-routing.png" alt="Bypass settings with routing rules" width="200">
-      </picture>
-      <br><strong>Bypass settings</strong>
-      <br><sub>Direct, block or proxy by rule</sub>
-    </td>
-    <td align="center" valign="top" width="25%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/usque-gallery-quality-dark.png">
-        <img src="assets/screenshots/usque-gallery-quality.png" alt="Network quality page" width="200">
-      </picture>
-      <br><strong>Network quality</strong>
-      <br><sub>Latency, loss and throughput</sub>
-    </td>
-  </tr>
-</table>
-
-## How it works
-
-Apps reach Usque through the VPN or proxies you turn on. Usque carries their traffic to WARP over MASQUE, where it leaves directly or through an optional chain exit. Explicit direct rules send matching traffic through your current network instead.
-
-```mermaid
-flowchart LR
-  apps["Apps and system traffic"]
-  usque(["Usque"])
-  warp["WARP"]
-  chain["Optional chain exit<br/>OpenVPN · WireGuard<br/>Proton VPN · VPN Gate<br/>HTTP · SOCKS5"]
-  local["Current network"]
-  net(("Internet"))
-
-  apps -->|"VPN/TUN<br/>SOCKS5 · HTTP"| usque
-  usque -->|"MASQUE<br/>HTTP/3 · HTTP/2"| warp
-  warp --> net
-  warp -.-> chain -.-> net
-  usque -.->|"DIRECT rules"| local -.-> net
-
-  classDef brand fill:#C2500C,stroke:#C2500C,color:#ffffff
-  class usque brand
-```
-
-## Download
-
-Version **v0.3.5** adds macOS desktop support and configurable parallel connections, and makes scenes easier to switch. For an installed version, follow its release notes and the documentation at its tag.
-
-| Platform | Minimum system | Package |
-| --- | --- | --- |
-| Windows | Windows 10 2004, build 19041 | x64-v2 or ARM64 installer EXE |
-| macOS | macOS 13 or later | DMGs for Apple Silicon (arm64) and Intel (x86_64) |
-| Linux (since v0.3.3) | Ubuntu 22.04+, Debian 12+, supported Fedora; systemd | amd64 or arm64 AppImage, deb or rpm |
-| Android / Android TV | Android 8.0, API 26 | arm64-v8a, x86_64 or armeabi-v7a APK, or the universal APK |
-
-Windows x64 requires a CPU supporting **x86-64-v2**; ARM64 Windows uses the native ARM64 package. When the Android ABI is unknown, use the larger universal APK, which contains all three ABIs. Each release also includes two Windows MSI files reserved for in-app updates; install Windows manually with the EXE.
-
-> [!IMPORTANT]
-> **Download official packages only from [GitHub Releases](https://github.com/GeorgeXie2333/usque-app/releases).** Pull Request artifacts, local builds, and untagged binaries are not official.
->
-> **Verify before installing.** Compare the package SHA-256 with `SHA256SUMS` and GitHub's asset digest, then verify the signer fingerprint published in the release notes. On Linux, also verify the Ed25519 manifest. Stop if any value differs.
->
-> **Never bypass a warning.** Pre-1.0 Windows and Android packages use fixed, project-controlled self-signed certificates: Windows may show an unknown-publisher warning, and Android packages are installed outside Google Play. Do not disable antivirus or the firewall, or import certificates from unofficial packages, to bypass a warning.
-
-- **Upgrades migrate configuration one way.** v0.3.2 and v0.3.3 use configuration schema 26; upgrading from v0.3.1 migrates schema 24 to 26, which v0.3.1 and older clients cannot read. v0.3.4 migrates schema 26 to 27, which v0.3.3 and older clients cannot read. Reinstalling an older package does not reverse the migration, so review [configuration compatibility](docs/INSTALLATION.md#configuration-compatibility-when-upgrading) and any required pre-upgrade backup first. v0.3.5 migrates to schema 28, which v0.3.4 and older clients cannot read.
-- **Linux:** the first AppImage VPN setup installs a background service with administrator authorization, and credentials require an unlocked Secret Service keyring. The [Linux desktop guide](docs/LINUX_DESKTOP.md) covers GNOME/KDE, X11/Wayland, recovery and the tested coverage.
-- **Updates** require confirmation before downloading and use the platform installer; there is no unattended installation.
-- [Installation and removal](docs/INSTALLATION.md) covers upgrades, uninstall, recovery and Android developer verification; [Code signing](docs/CODE_SIGNING.md) lists the official identities.
-
-## Quick start
-
-1. Install a [verified official package](docs/INSTALLATION.md#verify-before-installing) and open Usque.
-2. Complete the first-run permissions and terms steps, then register a Consumer WARP® account, optionally with a WARP License Key. If setup was interrupted, check the saved result before registering again. Usque does not accept new WARP Secret imports.
-3. Open **Proxy**. Turn on **TUN** (Windows/Linux) or **VPN** (Android) under **Device traffic**, and the **SOCKS5 proxy** or **HTTP proxy** switch at the top of its own section, then connect from **Home**.
-
-Android setup requests only optional notifications. VPN authorization is requested when connecting with VPN output and may disconnect another VPN; proxy-only connections do not request it. These switches take effect immediately; listener address and port edits require **Apply changes**.
-
-| Connection option | When to use it |
-| --- | --- |
-| VPN/TUN | Route system traffic through the tunnel, with your bypass and Android per-app rules. |
-| SOCKS5 | Give compatible applications a local TCP/UDP proxy; remote DNS is the default. |
-| HTTP proxy | Give compatible applications a local HTTP proxy, including HTTPS through CONNECT. |
-| System proxy (Windows/Linux) | Point Windows or GNOME/KDE proxy settings at Usque's HTTP proxy; HTTP output must be enabled. |
-
-VPN, SOCKS5 and HTTP are enabled by default; system proxy is off. They share one WARP connection and can run together. Turning off every output keeps the WARP connection open, but no app traffic uses it. Each account stores its own credentials; only one account connects at a time. Network settings are shared by all accounts.
-
-## Features
-
-### Performance and transport
-
-- **Throughput:** the engine batches UDP sends and receives (`sendmmsg`/`recvmmsg`) on Android and Linux, requests a larger [UDP receive buffer](docs/UDP_RECEIVE_BUFFER.md) on Windows and Android, and offers [selectable HTTP/3 congestion control](docs/congestion-control.md): Cubic by default, BBRv2, experimental BBRv3 and Reno.
-- **Automatic transport:** HTTP/3 with HTTP/2 fallback. IPv4 and IPv6 connection attempts help find a reachable endpoint, and supported H3 network changes can migrate the connection. See [path behavior](docs/h3-path-infrastructure.md).
-- **[Experimental L4 mode](docs/L4_PROXY.md)** (opt-in) proxies TCP over HTTP/3. Without an OpenVPN TCP chain, it does not forward ordinary UDP, so applications that need UDP may not work. Auto does not select L4.
-
-### Scenes and accounts
-
-- **[Local connection scenes](docs/SCENARIOS.md)** in **Profiles** save account binding, chain proxy, endpoints, endpoint IP preference and transport. Review changes before use and restore the latest switch; the TUN/VPN and proxy switches, routing and DNS stay global. Saving a scene does not change the running connection, and saved and applied states remain distinct. Accounts are under **Manage accounts → Accounts**.
-- **WARP login information export:** after confirmation, export your Consumer WARP login information (WARP Secret) to a file you choose. Usque cannot import that file to restore the account after reinstalling.
-
-### Chain proxy
-
-- Open **Proxy → Chain proxy** to leave WARP through **OpenVPN**, **WireGuard**, [**WARP via WireGuard**](docs/WARP_WIREGUARD.md), [**Proton VPN**](docs/PROTON_VPN.md), **VPN Gate**, **HTTP** or **SOCKS5**. Import a VPN configuration or add a proxy server, then select and apply one. Off by default; see the [chain proxy guide](docs/CHAIN_PROXY.md).
-- VPN, SOCKS5 and HTTP share the exit; explicit direct rules still apply.
-- Native Proton setup is under validation; live sign-in, the human puzzle and the full tunnel remain untested.
-
-### Routing, blocking and DNS
-
-- Full-tunnel VPN, tunneled DNS, Kill Switch, LAN access and [DIRECT/REJECT/PROXY routing rules with Ads](docs/ROUTING.md). Custom domains and CIDRs support more-specific exceptions; conflicts are checked before saving.
-- Custom routing-rule edits apply to new flows during a stable connection without reconnecting. Existing TCP/CONNECT streams and active UDP targets retain their paths; check the apply result for pending or failed changes.
-- Ads rules are prepared automatically when enabled and applied, checked every seven days while the app runs, and take effect on new requests without reconnecting. **Rule details** provides status, source and manual updates.
-- Optional country-based direct routing downloads the selected countries' GeoIP data and the global GeoSite catalog separately. Usque uses domain rules when the name is visible, otherwise IP rules; unknown destinations stay in the tunnel.
-- Custom [WARP exit DNS](docs/WARP_DNS.md): open **Settings → Advanced network settings → WARP DNS**, choose Plain DNS, DoH or DoT, and select **Apply changes**. Changing DNS reconnects an established session; the final chain exit keeps its own DNS policy.
-
-### Diagnostics
-
-- Local [network diagnostics](docs/network-doctor.md) and a **Network Quality** page showing latency, packet-loss readings and availability, queues and 60-second trends. Standard checks read local state; Deep checks send test requests only after confirmation.
-
-### Desktop and Android
-
-- **Windows:** tray with a status badge and TUN and system-proxy switches; background notifications for a reconnect lasting five seconds, a connection error, and recovery after a reported interruption; single-instance activation, start on boot, close-to-tray and a remembered window position. **Ctrl+1–4** selects pages, **Ctrl+S** applies changes, and **F5** refreshes VPN Gate or diagnostics. See [tray and keyboard controls](docs/INSTALLATION.md#tray-and-keyboard-controls).
-- **Android:** Quick Settings tile, launcher shortcuts, boot recovery and TV navigation.
-- **Android per-app proxy** applies to the whole app, across accounts. When off, all apps use the VPN. When on, only selected apps do; newly installed apps must be selected. With Android **Block connections without VPN**, unselected apps are blocked instead of bypassing the tunnel.
-- **Everywhere:** twenty-one languages, with light and dark themes.
-
-## Privacy and security
-
-- **Verified server.** Usque requires the WARP server's public key to match the registered key. There is no option to skip this check.
-- **Protected credentials.** Credentials stay in Windows Credential Manager, the Linux Secret Service keyring or Android Keystore. Windows and Linux use a separate Agent for privileged network operations; Android runs the VPN in a dedicated process.
-- **Local proxies.** Proxies listen on loopback by default. SOCKS5 and HTTP support optional username/password authentication; without configured credentials they require no authentication. Proxy-only mode does not provide a system-wide VPN Kill Switch.
-- **No analytics.** Diagnostics are generated locally and redacted. There is no usage analytics or automatic upload, and quality history stays in memory. Logs default to INFO and are limited to 7 days or 20 MiB. Do not post credentials or raw diagnostic bundles in public Issues; report vulnerabilities through [SECURITY.md](SECURITY.md).
-
-### Limits
-
-- Android's in-app Kill Switch cannot protect traffic after the VPN process dies. VPN Gate terminal failures also end the connection. To keep apps blocked after the VPN ends, enable both system **Always-on VPN** and **Block connections without VPN**. See [Android setup](docs/INSTALLATION.md#android-and-android-tv).
-- Usque does not combine several paths for extra bandwidth. Some quality readings, including HTTP/2 packet loss and PMTU, are unavailable. Local diagnostics cannot detect traffic leaks.
-
-### DNS privacy
-
-- **Direct rules use your current network's DNS by default.** Country-based and custom-domain direct rules use **Current network DNS**: matching domain queries go to the DNS servers on your current network, outside the VPN. You can instead choose **DoH** with a full HTTPS URL or **DoT** with a server name and port. New drafts prefill Cloudflare; saved custom settings are preserved. That resolver receives the queries; connection failures do not switch them to plaintext DNS. See [configuration steps and examples](docs/encrypted-direct-dns.md).
-- **Other remote VPN queries** use the WARP tunnel or the selected final chain exit. HTTP/SOCKS5 chain DNS defaults to verified Cloudflare® DoH through that proxy; custom or non-default inherited DNS retains TCP DNS. With these exits, application-selected UDP/53 queries use TCP to that resolver, with no physical DNS fallback. See the [chain DNS choices](docs/CHAIN_PROXY.md#http-and-socks5-exits--http-与-socks5-出口).
-- **Apps that use their own encrypted DNS** hide domain names from Usque, so direct routing uses IP rules.
-- Rule downloads also respect Android Lockdown and any remaining Windows Kill Switch while disconnected.
-
-### Experimental and unsupported
-
-[Zero Trust enrollment](docs/ZERO_TRUST_EXPERIMENTAL.md) is experimental. It uses
-an organization identity for the MASQUE Internet tunnel and does not provide full
-Cloudflare One™ Client compatibility. iOS, store distribution and a public CLI
-are outside this release's scope.
-
-### macOS in v0.3.5
-
-The macOS version supports local HTTP and SOCKS5 proxies on macOS 13 and later. System-wide TUN remains disabled in release DMGs. See the [macOS feature matrix](docs/MACOS_WINDOWS_PARITY.md) and [installation guide](docs/INSTALLATION.md#choose-a-package).
-
-Historical **unofficial v0.3.3 dev pre-release** for macOS 13+:
-[Apple Silicon (arm64)](https://github.com/JustinL330/usque-app/releases/download/macos-dev-v0.3.3-compact-12636756/usque-v0.3.3-macos-arm64.dmg)
-or [Intel (x86_64)](https://github.com/JustinL330/usque-app/releases/download/macos-dev-v0.3.3-compact-12636756/usque-v0.3.3-macos-x86_64.dmg).
-These ad-hoc signed packages are not notarized or production releases. Read the
-[release notes, checksums and manifests](https://github.com/JustinL330/usque-app/releases/tag/macos-dev-v0.3.3-compact-12636756)
-before testing; system VPN activation remains disabled.
-The compact images reduce downloads by 46.6% / 43.2%; see the
-[size explanation and validation](docs/MACOS_PACKAGE_SIZE.md). These older
-downloads include CEF verification and all application languages.
-
-The historical downloads above predate current macOS scenes and recovery. macOS
-supports Proton account sign-in, but not guest registration or the embedded
-verification browser; import a Proton configuration when browser verification
-is required. Use official releases for current packages.
-
-The [macOS test checklist](docs/MACOS_QA_CHECKLIST.md) separates isolated tests
-from actual device acceptance. The following items remain open:
-
-- **System VPN/TUN:** ordinary DMGs keep it disabled. The Agent still requires
-  device acceptance for routing, DNS and Kill Switch protection. Proxy-only
-  mode protects traffic that applications send to the proxy.
-- **System proxy and chain exits:** isolated configuration, recovery and transport
-  tests do not establish a successful live connection. Real authorization and
-  each external exit still need device tests. Current macOS source reuses WARP
-  or opens a temporary WARP connection for VPN Gate, retaining saved chain
-  settings; direct physical-network catalogue fallback remains disabled.
-- **Zero Trust:** callback validation and cancel/retry tests use synthetic data;
-  an actual organization login and callback remain unverified.
-- **Proton accounts:** macOS has no guest registration or embedded verification
-  browser. Account sign-in, authenticator codes and saved-account management
-  remain available; live sign-in and traffic still require device testing.
-- **Desktop and hardware:** layout checks use headless Windows/macOS widget
-  renders. Actual native-window interaction, Intel execution and macOS 13 hardware
-  remain untested. The default Mac content area now matches Windows at 1040×760,
-  fits the available screen, and preserves saved window geometry.
-
-No application, browser, permission window or host network setting is opened or
-changed by this background validation. Development packages are not notarized.
-
-## Default network settings
-
-| Setting | Default |
-| --- | --- |
-| Consumer endpoint selection | Automatic selection; existing configurations retain Custom |
-| Saved custom endpoint IPv4 | `162.159.198.2` |
-| Saved custom endpoint IPv6 | `2606:4700:103::2` |
-| Port / SNI | `443` / `speed.cloudflare.com` |
-| Transport | Auto: HTTP/3, then HTTP/2 |
-| HTTP/3 congestion control | `cubic`; BBRv2, experimental BBRv3, and `reno` are selectable |
-| MASQUE multiplexed connections | `1`; manually configurable from `1` to `8` for HTTP/2 and HTTP/3 / L4 |
-| QUIC UDP receive buffer | [2 MiB target](docs/UDP_RECEIVE_BUFFER.md) on Windows/Android for H3 and L4; actual capacity is OS-dependent |
-| TUN MTU | `1280` |
-| Fallback DNS | `1.1.1.1`, `2606:4700:4700::1111` |
-| SOCKS5 | `127.0.0.1:1080`, `[::1]:1080` |
-| HTTP proxy | `127.0.0.1:8080`, `[::1]:8080` |
-
-<details>
-<summary><strong>How proxy, endpoint and congestion-control changes apply</strong></summary>
-
-<br>
-
-Proxy address and port edits are drafts until applied. Proxy DNS uses the current exit by default: configure [WARP DNS](docs/WARP_DNS.md) in Advanced settings or the final DNS in the chain configuration. The Proxy page has no DNS settings; a proxy DNS choice saved by an older version keeps working.
-
-Advanced settings reset loads defaults into the draft; it does not apply them immediately.
-
-In **Advanced network settings → MASQUE multiplexed connections**, enter **1–8** (default **1**), then **Apply changes**. A changed count reconnects the session. Separate flows use different MASQUE connections; each flow stays on one connection. The setting applies to HTTP/2/HTTP/3 CONNECT-IP and L4 (HTTP/3 TCP CONNECT). See [connection behavior](docs/NETWORK_SETTINGS.md#parallel-masque-connections).
-
-In Advanced network settings, Automatic selection races eligible account endpoints; Custom keeps manual addresses. Port and SNI remain editable. See [automatic endpoints](docs/NETWORK_SETTINGS.md#automatic-endpoints--自动选择端点).
-
-Zero Trust endpoint addresses start with registered values. In Advanced network settings, choose **Edit Zero Trust endpoints**, read the red fullscreen warning and acknowledge the risks and your authorization before editing IPv4/IPv6; then **Apply changes**. Reset stages the registered addresses; signing in again restores them and removes custom addresses. Home keeps a risk notice visible while the selected account has custom Zero Trust addresses or a running ZT session still uses them; the notice cannot be dismissed.
-
-Congestion-control changes are saved for the next manual connection or retry, not applied to the current session or its automatic reconnections. HTTP/2 uses system TCP. See [HTTP/3 congestion control](docs/congestion-control.md).
-
-</details>
-
-## Documentation and development
-
-Start with the [Wiki](https://github.com/GeorgeXie2333/usque-app/wiki/Home) for setup and practical tutorials. Use the [documentation index](docs/README.md) for the complete reference; most technical documents are in English.
-
-| Need | Read |
-| --- | --- |
-| Install, update, uninstall, or recover | [Installation](docs/INSTALLATION.md) |
-| Native Proton guest/account setup | [Proton VPN guide and current limits](docs/PROTON_VPN.md) |
-| Connect to Proton VPN through the WARP tunnel | [WireGuard over MASQUE tutorial](https://github.com/GeorgeXie2333/usque-app/wiki/Proton-VPN-over-MASQUE) |
-| Understand local quality checks | [Network Doctor](docs/network-doctor.md) |
-| Build and test changes safely | [Contributing](CONTRIBUTING.md) |
-| Understand implementation and verification status | [Implementation](docs/IMPLEMENTATION.md) |
-| Maintain an official release | [Release process](docs/RELEASE.md) |
-
-Use the pinned toolchains and change-scoped checks in the contribution guide. Compile-only builds and deterministic tests are safe workstation checks; installing development packages or exercising VPN lifecycle requires the designated isolated environments.
-
-## Upstream and license
-
-Protocol behavior follows [Diniboy1123/usque](https://github.com/Diniboy1123/usque). This repository keeps a snapshot of that client in `oracle/go` for interoperability tests. The Flutter UI and Rust engine are new code. Upstream copyright stays in the license.
-
-First-party source is [MIT](LICENSE.md). Third-party components keep their own licenses. The optional [chain proxy](docs/CHAIN_PROXY.md) embeds OpenVPN 3 Core under MPL-2.0 and Mbed TLS under Apache-2.0. Corresponding source, reviewed patches and license texts are included in `third_party`; the application exposes the notices from its VPN Gate page. WireGuard uses BoringTun 0.7.1 (BSD-3-Clause), and local SVG icons use flutter_svg 2.3.4 (MIT); their notices are in the app's license registry.
-
-The independent Proton SRP implementation references Proton go-srp (MIT); its [copyright and full license](apps/usque_gui/assets/licenses/proton-srp.txt) are retained in source, test vectors and the app license registry.
 
 ---
 
-<sub>Usque is an independent project. It is not affiliated with, sponsored by, or endorsed by Cloudflare, Inc. Use of consumer WARP services remains subject to Cloudflare's terms and privacy policy. Cloudflare, WARP and Cloudflare One are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions.</sub>
+## What is VORA?
+
+**VORA** is the Android client for the VORA two-hop network architecture:
+a native Rust **MASQUE / WARP** engine inside an Android `VpnService`, with a
+Flutter interface and a first-class **custom exit** path:
+
+```
+Android app → VpnService / TUN → WARP front (MASQUE H3/H2) → HTTP / SOCKS5 custom exit → Internet
+```
+
+The WARP front and the final exit are separate hops. VORA keeps the WARP
+connection local and private, then forwards traffic through the remote exit
+you choose — with proxy authentication, TCP verification, in-tunnel DNS and
+IPv4 fallback when a remote proxy rejects IPv6 targets.
+
+The current release is based on the **R15 proxy-fix v2** codebase and adds the
+VORA brand and UI refresh. It is built from the usque-app lineage (native Rust
+engine + Flutter UI); the upstream package identifiers and configuration
+contracts are preserved for compatibility.
+
+## Why the name VORA?
+
+The name was not invented as a backstory — it grew out of how the product is
+pronounced, remembered and built:
+
+1. **Say it in one second.** XEHN is awkward to pronounce in both Chinese and
+   English. **VORA** (`/ˈvɔːrə/`) has two open syllables, VO-RA, and reads
+   naturally in both languages. It sits alongside modern independent tools such
+   as Linear, Raycast and Warp, and is easy to recognise across GitHub, desktop
+   and mobile surfaces.
+
+2. **Two layers inside the name.**
+   - **V — Vector / Velocity**: vector-directed routing and direct high speed.
+     It maps to the two-hop route: local device → WARP / AWG / MASQUE → custom
+     exit.
+   - **ORA — Latin *ōra* (shore, haven, the far bank) and *aura* (purity)**:
+     the world map highlights the landing country on the far shore, while the
+     IPPure check measures exit purity. Together: **Two hops, zero friction.**
+
+3. **The coral-red squircle and the minimal V.**
+   One stroke draws the two-hop topology: the left stroke of the **V** descends
+   to the relay vertex (the WARP relay), then turns up-right to the landing
+   exit. The shape is the route. High-contrast coral red (`#FF4D3D → #FF7A00`)
+   on deep obsidian (`#09090B`) avoids the blue-purple-green shield look of
+   most VPN apps and stays recognisable from a 16×16 tray icon to an Android
+   home screen icon.
+
+## Brand tokens
+
+| Token | Dark | Light |
+| --- | --- | --- |
+| Canvas | `#09090B` | `#FFFFFF` |
+| Surface | `#111114` | `#F4F4F5` |
+| Hairline | `#27272A` | `#E4E4E7` |
+| Primary accent | `#FF4D3D` (coral red) | `#E63928` |
+| Warm accent | `#FF7A00` | `#FF7A00` |
+| Success | `#22C55E` | `#16A34A` |
+
+The logo is a coral-to-orange gradient squircle with a pure white geometric
+**V** mark. The theme follows the system light/dark setting.
+
+## Running UI
+
+<p align="center">
+  <img src="assets/screenshots/vora-android-home.png" alt="VORA Android home" width="260">
+  &nbsp;&nbsp;
+  <img src="assets/screenshots/vora-android-chain.png" alt="VORA Android custom exit" width="260">
+  &nbsp;&nbsp;
+  <img src="assets/screenshots/vora-android-settings.png" alt="VORA Android settings" width="260">
+</p>
+
+<p align="center">
+  <sub>VORA 主题运行界面：首页 · 链式代理 / 自定义出口 · 设置。基于 Android 实机布局渲染，流量与出口数据为示例数据。</sub>
+</p>
+
+| Screen | What it shows |
+| --- | --- |
+| **Home** | Live connection ring, WARP → HTTP exit card, exit country/IP, throughput chart and the four-tab Android navigation |
+| **Custom exit** | WARP front → remote HTTP/SOCKS5 exit, verified TCP forwarding, saved profiles, DNS mode and automatic reconnect |
+| **Settings** | Kill Switch, Always-on VPN shortcut, advanced network settings, split routing, per-app proxy and diagnostics |
+
+## Highlights
+
+### Custom exit that actually works
+
+- **WARP front + remote HTTP/SOCKS5 exit** — the remote proxy connection is
+  dialled through the WARP underlay; there is no direct path from the local
+  network to the exit.
+- **Authentication and verification** — HTTP Basic and SOCKS5 username/password
+  auth, explicit `TCP 转发: 已验证` status, exit IP probe and throughput check.
+- **DNS that survives the double hop (proxy-fix v2)** — remote-proxy DNS gets
+  a **12 second** budget instead of the original 4 seconds; DoH via a remote
+  proxy gets an **8 second first attempt** with a 4 second backup; `Auto` mode
+  falls back to **TCP DNS to IPv4 resolvers** (`1.1.1.1`, `1.0.0.1`) when DoH
+  is too slow. Explicit `加密 DNS · Cloudflare` remains DoH-only, with no
+  silent plaintext downgrade.
+- **IPv6 target handling** — for a remote HTTP/SOCKS5 exit, the TUN bridge
+  waits until the proxy accepts an IPv6 `CONNECT` before releasing the local
+  SYN-ACK. If the proxy refuses IPv6, the app can fall back to IPv4 instead of
+  stalling.
+- **Proxy DNS modes** — `Auto` (DoH with TCP fallback), `加密 DNS · Cloudflare`
+  (DoH only), or `TCP DNS` with custom IPv4 servers.
+- **Low-speed retry roadmap** — R15 keeps the 512 KiB exit probe; the 384 KB/s
+  low-speed retry policy (up to 3 attempts, choose the fastest WARP front) is
+  planned for the R16 port and is not yet available in this build.
+
+### VPN Gate intelligence
+
+- Official VPN Gate directory first, with 3-hour directory freshness,
+  IP/TCP-port deduplication and a bounded candidate pool.
+- Strict exit quality checks: IPPure residential / non-broadcast, IPPure score
+  below 10, FFRaud score ≤ 10, IPure risk veto, Ping0 sharing upper bound ≤ 10;
+  missing measurements retry once and are rejected rather than guessed.
+- **150 KiB/s** minimum exit speed, slow-candidate rotation and recent-success
+  reservation for probes.
+- Multi-stream WARP throughput estimate (4 concurrent streams, median
+  per-stream rate scaled by stream count) for accurate WARP capacity reporting.
+
+### More than one exit
+
+- **VPN Gate** (OpenVPN over the WARP underlay), **HTTP / SOCKS5** remote
+  proxies, **OpenVPN**, **WireGuard**, **Proton VPN**, **Psiphon** and WARP
+  WireGuard profiles.
+- **Chain proxy** page: choose the final exit reached through WARP; saved
+  profiles are sealed with Android Keystore-bound storage.
+- Local **SOCKS5 (127.0.0.1:1080)** and **HTTP (127.0.0.1:8080)** frontends
+  share the same VPN session; per-app proxy and bypass rules continue to apply.
+
+### Routing, DNS and privacy
+
+- DIRECT / REJECT / PROXY rules for domains, CIDRs and countries; Ads rules
+  and per-app proxy selection.
+- Encrypted DNS (DoH/DoT) for WARP and direct rules; private in-tunnel DNS.
+- Kill Switch, Always-on VPN guidance, no analytics, redacted local
+  diagnostics.
+- Android Quick Settings tile and TV/remote navigation support; 21 languages,
+  system light/dark theme.
+
+## Install
+
+Download the latest Android release from GitHub:
+
+**https://github.com/allenLX00/xehn-android/releases/tag/vora-r15**
+
+- APK: `VORA-Android-vora-r15-arm64-v8a.apk` (or the release asset name shown
+  on the release page) — arm64-v8a only.
+- Version: `2.0.0+33` (versionCode `33000`).
+- Package: `io.github.georgexie2333.usque` (preserved for compatibility).
+- APK is signed with an **ephemeral CI build key**, not a production release
+  key. If an older release with a different signature is installed, uninstall
+  it before installing VORA.
+
+## Build from source
+
+Requirements: Flutter `3.44.7` (pinned commit), Rust `1.97.1`, Java 17,
+Android SDK 36, build-tools `36.0.0`, NDK `29.0.14206865`, CMake `3.22.1`.
+
+```bash
+cd apps/usque_gui
+flutter pub get --enforce-lockfile
+flutter build apk --release --target-platform android-arm64 --no-pub
+```
+
+The Android Gradle config fixes `ndk.abiFilters` to `arm64-v8a`; do **not**
+add `--split-per-abi` (AGP rejects splits alongside `ndk.abiFilters`). The
+single-target build produces `app-release.apk` with versionCode `33 * 1000 =
+33000`.
+
+The repository also ships `.github/workflows/android-release.yml`, which
+builds, verifies (ABI, `libusque_android.so`, no debug artifacts/`.debug_info`,
+`apksigner` v2) and publishes the APK plus `SHA256SUMS.txt` on a `vora-r15`
+tag when `main` is pushed.
+
+## Using a custom exit
+
+1. Open **代理 → 链式代理**, enable **启用链式代理**.
+2. Under **出口来源** choose **HTTP** or **SOCKS5**.
+3. Tap **添加代理** and fill in:
+   - **名称**: any label, e.g. `us-exit`
+   - **服务器 / 端口**: the remote proxy address, e.g. `204.143.92.11` / `6093`
+   - **用户名 / 密码**: enable the toggle and enter credentials if required
+   - **DNS**: `自动` (DoH with TCP fallback), `加密 DNS · Cloudflare` (DoH only),
+     or `TCP DNS` with IPv4 resolvers such as `1.1.1.1`
+4. Tap **保存并选用**, then **应用并重新连接**.
+5. Wait for **TCP 转发: 已验证** and the exit IP on the home screen.
+
+> The remote proxy is always dialled through the WARP underlay. Both hops must
+> be reachable; a dead remote proxy (empty reply / timeout) cannot be fixed by
+> the client.
+
+## Repository layout
+
+```
+apps/usque_gui/              Flutter UI, Android/Kotlin host, assets, icons
+crates/usque-core/           Shared profile, VPN Gate catalogue, speed gate
+crates/usque-transport/      MASQUE/WARP, proxy exit, DNS, TUN bridge
+crates/usque-android/        Android JNI runtime, VPN Gate picker, chain exit
+crates/usque-engine/         Desktop/CLI engine (shared core)
+assets/branding/             VORA logo and icons
+assets/screenshots/          VORA running-UI previews
+docs/                        Chain proxy, routing, validation and release docs
+tool/                        Build and APK verification scripts
+.github/workflows/           Cloud build and proxy regression workflows
+```
+
+## Documentation
+
+- [VORA Android R15 release notes](VORA_ANDROID_R15_RELEASE_NOTES.md)
+- [R15 proxy-fix v2 notes](XEHN_ANDROID_R15_PROXY_FIX_V2_NOTES.md)
+- [Chain proxy design and DNS timing](docs/CHAIN_PROXY.md)
+- [R15 release notes (XEHN baseline)](XEHN_ANDROID_R15_RELEASE_NOTES.md)
+
+## Privacy and limits
+
+- No analytics, no telemetry upload; diagnostics stay local and redacted.
+- VPN Gate is a volunteer network: availability, speed and exit quality vary
+  by time and region. Quality checks can reject all candidates when a
+  measurement source (e.g. Ping0) is unavailable.
+- HTTP proxy exits are TCP-only; UDP is reported as unavailable for that exit.
+- A custom exit is only as reliable as the remote proxy; test it before relying
+  on it for production traffic.
+
+## Credits and license
+
+VORA Android is built on the open-source **usque-app** engine and UI lineage by
+GeorgeXie2333 and contributors, with the XEHN Android R15 enhancements (VPN Gate
+quality gate, official directory, WARP speed memory, proxy-fix) and the VORA
+brand/UI refresh. Licensed under the MIT License; see [LICENSE.md](LICENSE.md).
+Cloudflare, WARP and related marks belong to Cloudflare, Inc. This project is
+independent and not affiliated with or endorsed by Cloudflare.

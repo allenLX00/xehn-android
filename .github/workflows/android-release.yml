@@ -166,7 +166,7 @@ jobs:
           mkdir -p "$output"
           source_dir=apps/usque_gui/build/app/outputs/flutter-apk
           cp "$source_dir/app-release.apk" \
-            "$output/XEHN-Android-$RELEASE_TAG-arm64-v8a.apk"
+            "$output/VORA-Android-$RELEASE_TAG-arm64-v8a.apk"
           (cd "$output" && sha256sum -- *.apk > SHA256SUMS.txt)
           cat "$output/SHA256SUMS.txt"
 
@@ -187,13 +187,13 @@ jobs:
           notes="$output/RELEASE_NOTES.md"
           version="$(sed -n 's/^version: //p' apps/usque_gui/pubspec.yaml | tr -d '\r')"
           cat > "$notes" <<EOF
-          XEHN Android ${RELEASE_TAG}（应用版本 ${version}，包名 io.github.georgexie2333.usque）。
+          VORA Android ${RELEASE_TAG}（应用版本 ${version}，包名 io.github.georgexie2333.usque）。
 
           由 GitHub Actions 从源码构建的 Release APK（arm64-v8a；本版本仅支持 arm64-v8a）。
           APK 使用 CI 临时构建签名密钥签名，不是正式发布密钥；校验值见 SHA256SUMS.txt。
           VORA 品牌与 UI 重构（珊瑚红 Squircle V 标、曜黑/纯白双主题）；包含自定义出口 DNS 修复。
           EOF
-          assets=("$output"/XEHN-Android-*.apk "$output/SHA256SUMS.txt")
+          assets=("$output"/VORA-Android-*.apk "$output/SHA256SUMS.txt")
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
