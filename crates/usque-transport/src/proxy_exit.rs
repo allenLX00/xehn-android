@@ -109,11 +109,47 @@ impl ProxyDialer {
         let (mut stream, _) = self
             .server(deadline, &self.cancellation, FlowClass::Business)
             .await?;
-        if self.config.protocol == ChainProtocol::Socks5 {
-            self.authenticate(&mut stream, deadline, &self.cancellation)
-                .await?;
-        }
+        // An empty TCP accept is not proof that an HTTP/SOCKS5 exit works.
+        // Run the real authentication and CONNECT handshake against a stable
+        // HTTPS destination before reporting the exit as verified.
+        let probe = TcpTarget::new("1.1.1.1", 443)?;
+        let result = match self.config.protocol {
+            ChainProtocol::Socks5 => {
+                match self
+                    .authenticate(&mut stream, deadline, &self.cancellation)
+                    .await
+                {
+                    Ok(()) => socks_command(&mut stream, 1, &probe).await.map(|_| ()),
+                    Err(error) => Err(error),
+                }
+            }
+            ChainProtocol::HttpConnect => {
+                http_connect(
+                    &mut stream,
+                    &probe,
+                    &self.credentials,
+                    self.config.auth_mode,
+                )
+                .await
+            }
+            _ => Err(DialError::InvalidTarget),
+        };
         drop(stream);
+        if let Err(error) = result {
+            tracing::warn!(
+                ?error,
+                protocol = ?self.config.protocol,
+                "Proxy exit preflight CONNECT failed"
+            );
+            match error {
+                DialError::Rejected(407) => self.fail(GateFailure::Authentication),
+                DialError::Rejected(_) | DialError::Protocol | DialError::Closed => {
+                    self.fail(GateFailure::Protocol)
+                }
+                _ => self.fail(GateFailure::Transport),
+            }
+            return Err(error);
+        }
         self.verified.store(true, Ordering::Release);
         self.status.send_modify(|s| {
             s.stage = if self.admitted.load(Ordering::Acquire) {
@@ -244,7 +280,16 @@ impl TcpDialer for ProxyDialer {
                 self.fail(GateFailure::Authentication);
                 Err(DialError::Rejected(407))
             }
-            Err(error) => Err(error),
+            Err(error) => {
+                if !matches!(&error, DialError::Cancelled | DialError::Closed) {
+                    tracing::warn!(
+                        ?error,
+                        protocol = ?self.config.protocol,
+                        "Proxy CONNECT failed"
+                    );
+                }
+                Err(error)
+            }
         }
     }
 }
@@ -309,7 +354,7 @@ async fn http_connect(
     auth: ProxyAuthMode,
 ) -> Result<(), DialError> {
     let mut request = zeroize::Zeroizing::new(format!(
-        "CONNECT {} HTTP/1.1\r\nHost: {}\r\n",
+        "CONNECT {} HTTP/1.1\r\nHost: {}\r\nProxy-Connection: Keep-Alive\r\nUser-Agent: VORA/2.0\r\n",
         target.authority(),
         target.authority()
     ));
@@ -328,6 +373,7 @@ async fn http_connect(
         .write_all(request.as_bytes())
         .await
         .map_err(|_| DialError::Closed)?;
+    stream.flush().await.map_err(|_| DialError::Closed)?;
     // Read exactly the header: bytes following it already belong to the target.
     for _ in 0..8 {
         let mut header = Vec::new();
@@ -336,7 +382,7 @@ async fn http_connect(
                 return Err(DialError::Protocol);
             }
             header.push(stream.read_u8().await.map_err(|_| DialError::Closed)?);
-            if header.ends_with(b"\r\n\r\n") {
+            if header.ends_with(b"\r\n\r\n") || header.ends_with(b"\n\n") {
                 break;
             }
         }
@@ -344,34 +390,16 @@ async fn http_connect(
             .split(|b| *b == b'\n')
             .next()
             .ok_or(DialError::Protocol)?;
-        let line = std::str::from_utf8(line).map_err(|_| DialError::Protocol)?;
+        let line = std::str::from_utf8(line)
+            .map_err(|_| DialError::Protocol)?
+            .trim_end_matches('\r');
         let mut parts = line.split_ascii_whitespace();
         if !matches!(parts.next(), Some("HTTP/1.0" | "HTTP/1.1")) {
             return Err(DialError::Protocol);
         }
-        let fields = header.split(|b| *b == b'\n').skip(1);
-        let mut count = 0;
-        for field in fields {
-            let field = field.strip_suffix(b"\r").unwrap_or(field);
-            if field.is_empty() {
-                continue;
-            }
-            count += 1;
-            let Some(colon) = field.iter().position(|b| *b == b':') else {
-                return Err(DialError::Protocol);
-            };
-            if count > 128
-                || colon == 0
-                || !field[..colon]
-                    .iter()
-                    .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_\x60|~".contains(b))
-                || field[colon + 1..]
-                    .iter()
-                    .any(|b| *b < 32 && *b != b'\t' || *b == 127)
-            {
-                return Err(DialError::Protocol);
-            }
-        }
+        // Some residential/mixed-port HTTP proxies emit slightly
+        // non-canonical header lines. Only the status line matters once the
+        // header block has been consumed; bytes after it are tunnel payload.
         let code = parts
             .next()
             .filter(|s| s.len() == 3)

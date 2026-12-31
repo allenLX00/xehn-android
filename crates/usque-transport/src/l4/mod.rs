@@ -96,15 +96,18 @@ impl Limits {
                 buffers: 24 * MIB,
             }
         } else if android {
+            // High-RTT mobile/Wi-Fi paths need more in-flight data to keep
+            // the tunnel full. Keep a margin below desktop memory use while
+            // doubling the Android 64-bit connection/stream windows.
             Self {
-                active: 128,
-                pending: 64,
+                active: 192,
+                pending: 96,
                 relay: 128 * 1024,
-                initial_connection: 4 << 20,
-                maximum_connection: 32 << 20,
-                initial_stream: 512 << 10,
-                maximum_stream: 16 << 20,
-                buffers: 64 * MIB,
+                initial_connection: 8 << 20,
+                maximum_connection: 48 << 20,
+                initial_stream: 1 << 20,
+                maximum_stream: 24 << 20,
+                buffers: 96 * MIB,
             }
         } else {
             Self {
@@ -158,7 +161,7 @@ mod contracts {
     fn platform_limits_and_failure_actions_are_bounded_and_never_fallback() {
         for (android, bits32, active, pending, buffers) in [
             (false, false, 256, 128, 128),
-            (true, false, 128, 64, 64),
+            (true, false, 192, 96, 96),
             (true, true, 64, 32, 24),
         ] {
             let limits = Limits::for_platform(android, bits32);

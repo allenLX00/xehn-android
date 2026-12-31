@@ -588,7 +588,7 @@ async fn http_connect_auth_ipv6_and_coalesced_application_bytes() {
     let (mut client, mut peer) = pair();
     let server = tokio::spawn(async move {
         let header = read_header(&mut peer).await;
-        assert_eq!(header, b"CONNECT [2001:db8::2]:443 HTTP/1.1\r\nHost: [2001:db8::2]:443\r\nProxy-Authorization: Basic dXNlcjpwYXNz\r\n\r\n");
+        assert_eq!(header, b"CONNECT [2001:db8::2]:443 HTTP/1.1\r\nHost: [2001:db8::2]:443\r\nProxy-Connection: Keep-Alive\r\nUser-Agent: VORA/2.0\r\nProxy-Authorization: Basic dXNlcjpwYXNz\r\n\r\n");
         peer.write_all(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 Established\r\n\r\nhello")
             .await
             .unwrap();
