@@ -375,13 +375,14 @@ async fn worker(args: WorkerArgs) {
                 }
             }
             _ = timer.tick() => {
-                match tunnel.update_timers(&mut out) {
-                    TunnResult::WriteToNetwork(bytes) => {
-                        if udp.send(bytes).await.is_err() {
-                            rotate = true;
-                        }
-                    }
-                    _ => {}
+                let timer_bytes = match tunnel.update_timers(&mut out) {
+                    TunnResult::WriteToNetwork(bytes) => Some(bytes),
+                    _ => None,
+                };
+                if let Some(bytes) = timer_bytes
+                    && udp.send(bytes).await.is_err()
+                {
+                    rotate = true;
                 }
                 let now = Instant::now();
                 if (!connected && now.duration_since(handshake_started) >= HANDSHAKE_RETRY)
