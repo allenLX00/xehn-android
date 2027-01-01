@@ -536,6 +536,10 @@ pub struct Profile {
     pub vpn_gate: crate::vpngate::VpnGateSettings,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chain_exit: Option<crate::chain_exit::ChainExitSettings>,
+    /// Use the saved WARP WireGuard enrollment as a plain WireGuard base
+    /// tunnel instead of MASQUE. Chain exits are not combined with this flag.
+    #[serde(default)]
+    pub wireguard_base: bool,
 }
 
 impl Default for Profile {
@@ -568,6 +572,7 @@ impl Default for Profile {
             direct_dns: DirectDnsSettings::default(),
             vpn_gate: crate::vpngate::VpnGateSettings::default(),
             chain_exit: None,
+            wireguard_base: false,
         };
         profile.canonicalize_mode();
         profile

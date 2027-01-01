@@ -1828,6 +1828,7 @@ mod tests {
     fn wireguard_inner_mtu_is_independent_of_the_warp_interface_mtu() {
         let profile = Profile {
             mtu: 1280,
+            wireguard_base: false,
             chain_exit: Some(usque_core::chain_exit::ChainExitSettings {
                 source: usque_core::chain_exit::ChainSource::WireguardCustom,
                 endpoint_override: None,

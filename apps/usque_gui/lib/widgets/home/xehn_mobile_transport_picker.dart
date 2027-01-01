@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/app_models.dart';
 import '../../state/app_controller.dart';
 import '../../xehn_transport_modes.dart';
+import '../../xehn_warp_endpoint_scan.dart';
 
 /// Actual Android-mode selector: three working MASQUE base transports, and
 /// clearly marked information/actions for protocols needing other engines.
@@ -31,6 +32,69 @@ class XehnMobileTransportPicker extends StatefulWidget {
 class _XehnMobileTransportPickerState extends State<XehnMobileTransportPicker> {
   bool _saving = false;
   bool _expanded = false;
+  bool _scanning = false;
+
+  Future<void> _scanEndpoints() async {
+    if (_scanning) return;
+    setState(() => _scanning = true);
+    final results = await scanXehnWarpEndpoints();
+    if (!mounted) return;
+    setState(() => _scanning = false);
+    if (results.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('未发现可用 WARP WireGuard 端点，请确认已断开 VPN 并检查物理网络'),
+        ),
+      );
+      return;
+    }
+    final best = results.first;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('WARP WireGuard 节点延迟'),
+        content: SizedBox(
+          width: 320,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('真实握手测速 · 已缓存 6 小时\n最优 ${best.endpoint} · ${best.rttMs} ms'),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: results.length > 10 ? 10 : results.length,
+                  itemBuilder: (context, index) {
+                    final item = results[index];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Text('#${index + 1}'),
+                      title: Text(
+                        item.endpoint,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 13,
+                        ),
+                      ),
+                      trailing: Text('${item.rttMs} ms'),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('完成'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _apply(XehnMobileMode mode) async {
     if (_saving || !mode.nativeBaseAvailable) return;
@@ -172,12 +236,26 @@ class _XehnMobileTransportPickerState extends State<XehnMobileTransportPicker> {
                     Text(
                       connected
                           ? '当前连接中。请先断开，再修改基础传输协议。'
+                          : selected == XehnMobileMode.wireGuard
+                          ? 'WireGuard 使用真实 WARP WireGuard 握手，并按 RTT 自动选择最快端点；请先在链式代理中生成或导入一份 WARP WireGuard 配置。'
                           : '自动优选由 Usque 竞争 HTTP/3 和 HTTP/2 可用接入点；不是仅凭旧 ping 排名。',
                       style: TextStyle(
                         fontSize: 12,
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    if (selected == XehnMobileMode.wireGuard)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('xehn-warp-scan-endpoints'),
+                          onPressed: connected || _scanning
+                              ? null
+                              : _scanEndpoints,
+                          icon: const Icon(Icons.speed, size: 18),
+                          label: Text(_scanning ? '真实握手测速中…' : '一键优选端点'),
+                        ),
+                      ),
                     ExpansionTile(
                       // M6-R5: must be a PageStorageKey, not a plain
                       // ValueKey. The home page's CustomScrollView saves its
@@ -208,7 +286,6 @@ class _XehnMobileTransportPickerState extends State<XehnMobileTransportPicker> {
                           onTap: chainAvailable ? widget.onOpenChain : null,
                         ),
                         for (final mode in [
-                          XehnMobileMode.wireGuard,
                           XehnMobileMode.amneziaWg,
                           XehnMobileMode.gool,
                         ])

@@ -8,6 +8,7 @@ use super::*;
 use crate::socket::{PhysicalSocketPurpose, SocketProtector};
 use boringtun::noise::{Tunn, TunnResult};
 use boringtun::x25519::StaticSecret;
+use p256::elliptic_curve::Generate;
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::Path;
@@ -157,6 +158,68 @@ pub async fn scan_endpoints(
                     rtt.map(|rtt_ms| ScannedEndpoint { endpoint, rtt_ms, measured_at_unix: now })
                 }
             }
+        });
+    }
+    let mut results = Vec::new();
+    while let Some(joined) = tasks.join_next().await {
+        if let Ok(Some(item)) = joined {
+            results.push(item);
+        }
+    }
+    results.sort_by_key(|item| item.rtt_ms);
+    results.truncate(MAX_SCAN_RESULTS);
+    results
+}
+
+async fn probe_direct(endpoint: SocketAddr, timeout_duration: Duration) -> Option<u32> {
+    let private = StaticSecret::from(<[u8; 32]>::generate());
+    let peer = boringtun::x25519::PublicKey::from(&private);
+    let std_socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    std_socket.set_nonblocking(true).ok()?;
+    let socket = tokio::net::UdpSocket::from_std(std_socket).ok()?;
+    socket.connect(endpoint).await.ok()?;
+    let mut tunnel = Tunn::new(private, peer, None, Some(25), 1, None);
+    let mut output = vec![0u8; 2048];
+    let initiated = match tunnel.format_handshake_initiation(&mut output, false) {
+        TunnResult::WriteToNetwork(bytes) => bytes.to_vec(),
+        _ => return None,
+    };
+    let started = std::time::Instant::now();
+    socket.send(&initiated).await.ok()?;
+    let mut response = [0u8; 2048];
+    let received = tokio::time::timeout(timeout_duration, socket.recv(&mut response))
+        .await
+        .ok()?
+        .ok()?;
+    if received < 60 || response[0] != 2 {
+        return None;
+    }
+    Some(started.elapsed().as_millis().clamp(1, u32::MAX as u128) as u32)
+}
+
+/// Pre-connect scan that needs no enrolled profile: an ephemeral WireGuard
+/// keypair sends real Handshake Initiations from an unprotected physical UDP
+/// socket. Run while the VPN is disconnected so the socket cannot loop into
+/// the tunnel. Results use the same `ScannedEndpoint` ranking format.
+pub async fn scan_endpoints_direct(
+    candidates: &[SocketAddr],
+    timeout_duration: Duration,
+    concurrency: usize,
+) -> Vec<ScannedEndpoint> {
+    let now = usque_core::speed_gate::now_unix().unwrap_or_default();
+    let permits = Arc::new(Semaphore::new(concurrency.clamp(1, 32)));
+    let mut tasks = JoinSet::new();
+    for endpoint in candidates.iter().copied() {
+        let permits = permits.clone();
+        tasks.spawn(async move {
+            let _permit = permits.acquire_owned().await.ok()?;
+            probe_direct(endpoint, timeout_duration)
+                .await
+                .map(|rtt_ms| ScannedEndpoint {
+                    endpoint,
+                    rtt_ms,
+                    measured_at_unix: now,
+                })
         });
     }
     let mut results = Vec::new();

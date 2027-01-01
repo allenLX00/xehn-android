@@ -317,6 +317,20 @@ impl<'a> ChainProfileStore<'a> {
         let parsed = ValidatedProfile::parse(settings.source, &record.secrets)?;
         Ok((record.summary, parsed, record.secrets))
     }
+    /// Load the newest saved WARP WireGuard identity for use as a plain
+    /// WireGuard base tunnel (no MASQUE underlay required).
+    pub fn load_warp_wireguard(
+        &self,
+    ) -> Result<(ChainProfileSummary, ValidatedProfile, ImportSecrets), ImportError> {
+        let summary = self
+            .list()?
+            .into_iter()
+            .find(|entry| entry.source == ChainSource::WarpWireguard)
+            .ok_or_else(|| ImportError::new(0, "selection", "missing_profile"))?;
+        let record = self.read(summary.id)?;
+        let parsed = ValidatedProfile::parse(ChainSource::WarpWireguard, &record.secrets)?;
+        Ok((record.summary, parsed, record.secrets))
+    }
     pub fn rename(
         &self,
         id: Uuid,

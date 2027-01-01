@@ -798,6 +798,23 @@ internal class AndroidEngineMethodHandler(
                 clearAllData(call, result)
             }
 
+            "scanWarpEndpoints" -> {
+                val args = call.arguments as? Map<*, *>
+                val extra = args?.get("includeExtraPorts") as? Boolean ?: false
+                val max = (args?.get("maxCandidates") as? Number)?.toInt() ?: 64
+                val cacheDir = File(profileConfigPath).parent ?: ""
+                diagnosticsExecutor.execute {
+                    try {
+                        val json = NativeEngine.scanWarpEndpoints(cacheDir, extra, max) ?: "[]"
+                        mainScheduler.post { result.success(json) }
+                    } catch (_: Exception) {
+                        mainScheduler.post {
+                            result.error("WARP_SCAN_FAILED", "Endpoint scan failed.", null)
+                        }
+                    }
+                }
+            }
+
             else -> {
                 result.notImplemented()
             }

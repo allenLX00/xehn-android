@@ -9,6 +9,7 @@ fn proton_server_selection_is_durable_and_only_replaces_the_exit() {
         .import(ChainSource::ProtonVpn, "Proton", wg(""))
         .unwrap();
     let previous = crate::Profile {
+        wireguard_base: false,
         chain_exit: Some(account.selection()),
         ..Default::default()
     };
@@ -406,6 +407,7 @@ fn l4_saves_udp_imports_but_only_tcp_can_be_enabled() {
         let summary = store.import(source, "fixture", input).unwrap();
         let mut profile = crate::Profile {
             data_plane: crate::DataPlaneMode::L4Proxy,
+            wireguard_base: false,
             chain_exit: Some(summary.selection()),
             ..Default::default()
         };

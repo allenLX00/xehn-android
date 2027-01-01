@@ -1112,6 +1112,8 @@ struct AndroidProfile {
     #[serde(default)]
     chain_exit: Option<usque_core::chain_exit::ChainExitSettings>,
     #[serde(default)]
+    wireguard_base: bool,
+    #[serde(default)]
     disable_quic: bool,
     #[serde(default)]
     vpn_gate: usque_core::vpngate::VpnGateSettings,
@@ -1336,6 +1338,7 @@ fn android_profile_to_core(source: AndroidProfile) -> Result<Profile, String> {
     let http_ipv6: IpAddr = parse_value(&source.proxy.http_ipv6, "HTTP IPv6 listener")?;
     let mut profile = Profile {
         chain_exit: source.chain_exit,
+        wireguard_base: source.wireguard_base,
         vpn_gate: source.vpn_gate,
         id: parse_value(&source.id, "profile ID")?,
         data_plane: source.data_plane,

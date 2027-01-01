@@ -4564,6 +4564,7 @@ mod tests {
         let profile = Profile {
             dns_mode: usque_core::DnsMode::System,
             dns_servers: vec![],
+            wireguard_base: false,
             chain_exit: Some(usque_core::chain_exit::ChainExitSettings {
                 enabled: true,
                 source: usque_core::chain_exit::ChainSource::WireguardCustom,

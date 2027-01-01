@@ -597,6 +597,7 @@ fn dependency_helpers_retain_inactive_scenarios_and_restore_snapshots() {
     let id = Uuid::new_v4();
     let revision = Uuid::new_v4();
     let settings = ScenarioSettings {
+        wireguard_base: false,
         chain_exit: Some(ChainExitSettings {
             enabled: false,
             source: crate::chain_exit::ChainSource::WireguardCustom,
@@ -935,6 +936,7 @@ fn completed_and_invalidated_restore_records_do_not_retain_unused_exits() {
         let mut config = AppConfig::default();
         let id = Uuid::new_v4();
         let settings = ScenarioSettings {
+            wireguard_base: false,
             chain_exit: Some(ChainExitSettings {
                 enabled: false,
                 source: crate::chain_exit::ChainSource::WireguardCustom,

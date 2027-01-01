@@ -50,6 +50,7 @@ fn warp_source_and_endpoint_override_leave_credentials_and_revision_unchanged() 
     let mut selection = summary.selection();
     selection.endpoint_override = Some(Endpoint::parse("2606:4700:d0::123", "500", 0).unwrap());
     let profile = Profile {
+        wireguard_base: false,
         chain_exit: Some(selection.clone()),
         ..Default::default()
     };

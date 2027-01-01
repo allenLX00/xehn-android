@@ -555,6 +555,20 @@ async fn run(
         },
         None => None,
     };
+    if profile.wireguard_base && !profile.chain_enabled() {
+        run_wireguard_base(
+            tun,
+            &profile,
+            &cache_dir,
+            status,
+            started,
+            cancellation,
+            commands,
+            protector,
+        )
+        .await;
+        return;
+    }
     let (gate_tx, mut gate_rx) =
         tokio::sync::watch::channel(usque_core::vpngate::GateStatus::default());
     struct ClearNetworks;
@@ -1824,5 +1838,173 @@ async fn write_packet(
             Ok(result) => return result,
             Err(_) => continue,
         }
+    }
+}
+
+#[cfg(feature = "wireguard")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "base-tunnel startup owns TUN, profile, cache, status, start handshake, cancellation, commands and protector"
+)]
+async fn run_wireguard_base(
+    tun: Option<AsyncFd<TunFd>>,
+    _profile: &Profile,
+    cache_dir: &Path,
+    status: Arc<Mutex<NativeSnapshot>>,
+    started: std::sync::mpsc::SyncSender<i32>,
+    cancellation: CancellationToken,
+    mut commands: tokio::sync::mpsc::UnboundedReceiver<RuntimeCommand>,
+    protector: Arc<dyn SocketProtector>,
+) {
+    use std::sync::atomic::Ordering;
+    use usque_transport::wireguard_base::{WireGuardBaseHealth, WireGuardBaseRuntime};
+
+    let Some(tun) = tun else {
+        set_error_with_code(
+            &status,
+            "ANDROID_WIREGUARD_TUN_REQUIRED",
+            "WARP WireGuard base tunnel requires a TUN frontend.".to_owned(),
+        );
+        let _ = started.send(START_INVALID_PROFILE);
+        return;
+    };
+    let Some(wg) = super::chain_exit::base_wireguard_profile(cache_dir) else {
+        set_error_with_code(
+            &status,
+            "WARP_WIREGUARD_PROFILE_MISSING",
+            "Generate or import a WARP WireGuard configuration first.".to_owned(),
+        );
+        let _ = started.send(START_INVALID_PROFILE);
+        return;
+    };
+    let mut runtime = match WireGuardBaseRuntime::start(wg, protector, cache_dir).await {
+        Ok(runtime) => runtime,
+        Err(code) => {
+            set_error_with_code(
+                &status,
+                &code,
+                "No reachable WARP WireGuard endpoint was found.".to_owned(),
+            );
+            let _ = started.send(START_TRANSPORT_FAILURE);
+            return;
+        }
+    };
+    if let Ok(mut snapshot) = status.lock() {
+        snapshot.phase = "connected".to_owned();
+        snapshot.transport = Some("wireguard".to_owned());
+        snapshot.address_family = Some("ipv4".to_owned());
+        snapshot.tunnel_ipv4_available = runtime.ipv4().is_some();
+        snapshot.tunnel_ipv6_available = runtime.ipv6().is_some();
+        snapshot.warning = None;
+        snapshot.error_code = None;
+        snapshot.failure = None;
+    }
+    let _ = started.send(START_OK);
+    let mut health = runtime.subscribe_health();
+    let (sent, received) = runtime.counters();
+    let outgoing = runtime.sender();
+    let mut buffer = vec![0u8; runtime.mtu().max(1280) + 64];
+    let mut ticker = interval(Duration::from_secs(1));
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut last_sample = Instant::now();
+    let mut last_up = 0u64;
+    let mut last_down = 0u64;
+    loop {
+        tokio::select! {
+            biased;
+            _ = cancellation.cancelled() => break,
+            command = commands.recv() => {
+                let Some(command) = command else { break; };
+                match command {
+                    RuntimeCommand::DetachTun { reply, .. } => {
+                        let _ = reply.send(RECONFIGURE_OK);
+                        break;
+                    }
+                    RuntimeCommand::Reconfigure { reply, .. } => {
+                        let _ = reply.send(RECONFIGURE_NEED_COLD);
+                    }
+                    RuntimeCommand::AttachTun { reply, .. } => {
+                        let _ = reply.send(RECONFIGURE_NEED_COLD);
+                    }
+                    RuntimeCommand::RejectFinalNetwork { reply, .. } => {
+                        let _ = reply.send(RECONFIGURE_OK);
+                    }
+                    RuntimeCommand::WakeRecovery => {}
+                }
+            }
+            incoming = runtime.receive() => {
+                let Some(packet) = incoming else { break; };
+                if let Err(error) = write_packet(&tun, &packet, None).await {
+                    set_error(&status, format!("write Android TUN: {error}"));
+                    break;
+                }
+            }
+            read = read_packet(&tun, &mut buffer) => {
+                match read {
+                    Ok(0) => break,
+                    Ok(length) => {
+                        let _ = outgoing.try_send(bytes::Bytes::copy_from_slice(&buffer[..length]));
+                    }
+                    Err(error) => {
+                        set_error(&status, format!("read Android TUN: {error}"));
+                        break;
+                    }
+                }
+            }
+            _ = ticker.tick() => {
+                let up = sent.load(Ordering::Relaxed);
+                let down = received.load(Ordering::Relaxed);
+                let seconds = last_sample.elapsed().as_secs_f64().max(0.001);
+                let current = health.borrow().clone();
+                if let Ok(mut snapshot) = status.lock() {
+                    snapshot.upload_bytes_per_second = ((up.saturating_sub(last_up)) as f64 / seconds) as u64;
+                    snapshot.download_bytes_per_second = ((down.saturating_sub(last_down)) as f64 / seconds) as u64;
+                    snapshot.uploaded_bytes = up;
+                    snapshot.downloaded_bytes = down;
+                    match &current {
+                        WireGuardBaseHealth::Connected { .. } => {
+                            snapshot.phase = "connected".to_owned();
+                            snapshot.transport = Some("wireguard".to_owned());
+                            snapshot.warning = None;
+                            snapshot.error_code = None;
+                        }
+                        WireGuardBaseHealth::Connecting => {
+                            snapshot.phase = "connecting".to_owned();
+                        }
+                        WireGuardBaseHealth::Reconnecting { attempt, .. } => {
+                            snapshot.phase = "reconnecting".to_owned();
+                            snapshot.reconnect_count = *attempt;
+                        }
+                        WireGuardBaseHealth::Failed { message } => {
+                            snapshot.phase = "error".to_owned();
+                            snapshot.warning = Some(message.clone());
+                        }
+                    }
+                }
+                if matches!(current, WireGuardBaseHealth::Failed { .. }) {
+                    set_error_with_code(
+                        &status,
+                        "ANDROID_WIREGUARD_FAILED",
+                        "WARP WireGuard session stopped.".to_owned(),
+                    );
+                    break;
+                }
+                last_sample = Instant::now();
+                last_up = up;
+                last_down = down;
+            }
+        }
+    }
+    cancellation.cancel();
+    runtime.shutdown().await;
+    if let Ok(mut snapshot) = status.lock() {
+        if snapshot.phase != "error" {
+            snapshot.phase = "disconnected".to_owned();
+        }
+        snapshot.transport = None;
+        snapshot.tunnel_ipv4_available = false;
+        snapshot.tunnel_ipv6_available = false;
+        snapshot.upload_bytes_per_second = 0;
+        snapshot.download_bytes_per_second = 0;
     }
 }

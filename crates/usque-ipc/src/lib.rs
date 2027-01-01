@@ -533,6 +533,7 @@ mod tests {
         };
         assert_eq!(response.encode_to_vec(), [0xc2, 0x01, 0]); // response field 24
         let profile = v1::Profile {
+            wireguard_base: false,
             chain_exit: Some(Default::default()),
             ..Default::default()
         };

@@ -925,6 +925,7 @@ class UsqueProfile {
     this.warpDns = const WarpDnsSettings(),
     this.vpnGate = const VpnGateSettings(),
     this.chainExit,
+    this.wireGuardBase = false,
   });
 
   static const defaultEndpointIpv4 = '162.159.198.2';
@@ -969,6 +970,10 @@ class UsqueProfile {
   final WarpDnsSettings warpDns;
   final VpnGateSettings vpnGate;
   final ChainExitSettings? chainExit;
+
+  /// Use the saved WARP WireGuard enrollment as a plain WireGuard base
+  /// tunnel instead of MASQUE.
+  final bool wireGuardBase;
   bool get chainEnabled => chainExit?.enabled ?? vpnGate.enabled;
   ChainSource get chainSource =>
       chainExit?.source ??
@@ -1062,6 +1067,7 @@ class UsqueProfile {
     VpnGateSettings? vpnGate,
     ChainExitSettings? chainExit,
     bool clearChainExit = false,
+    bool? wireGuardBase,
   }) {
     final nextFrontends = frontends ?? this.frontends;
     final nextMode = frontends != null
@@ -1103,6 +1109,7 @@ class UsqueProfile {
       warpDns: warpDns ?? this.warpDns,
       vpnGate: vpnGate ?? this.vpnGate,
       chainExit: clearChainExit ? null : chainExit ?? this.chainExit,
+      wireGuardBase: wireGuardBase ?? this.wireGuardBase,
     );
   }
 
@@ -1115,6 +1122,7 @@ class UsqueProfile {
       'data_plane': dataPlane.wireName,
       'vpn_gate': vpnGate.toMap(),
       if (chainExit != null) 'chain_exit': chainExit!.toMap(),
+      'wireguard_base': wireGuardBase,
       'congestion_control': congestionControl.name,
       'masque_connections': masqueConnections,
       'tls_fingerprint': tlsFingerprint.wireName,
@@ -1196,6 +1204,7 @@ class UsqueProfile {
       chainExit: map['chain_exit'] is Map
           ? ChainExitSettings.fromMap(map['chain_exit'] as Map)
           : null,
+      wireGuardBase: map['wireguard_base'] == true,
       vpnGate: map['vpn_gate'] is Map
           ? VpnGateSettings.fromMap(map['vpn_gate'] as Map)
           : const VpnGateSettings(),

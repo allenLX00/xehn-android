@@ -293,6 +293,25 @@ internal object NativeEngine {
 
     private external fun nativeCapabilities(): String?
 
+    /// Real WireGuard handshake scan for the one-tap WARP endpoint picker.
+    /// Returns a JSON array sorted by RTT; call while disconnected.
+    fun scanWarpEndpoints(
+        geoCacheDir: String,
+        includeExtraPorts: Boolean = false,
+        maxCandidates: Int = 64,
+    ): String? =
+        try {
+            if (libraryLoaded) nativeScanWarpEndpoints(geoCacheDir, includeExtraPorts, maxCandidates) else null
+        } catch (_: UnsatisfiedLinkError) {
+            null
+        }
+
+    private external fun nativeScanWarpEndpoints(
+        geoCacheDir: String,
+        includeExtraPorts: Boolean,
+        maxCandidates: Int,
+    ): String?
+
     private external fun nativeStart(
         tunFileDescriptor: Int,
         profileJson: String,

@@ -5984,6 +5984,7 @@ fn profile_from_proto(source: v1::Profile) -> Result<Profile, ControlServiceErro
     warp_dns.canonicalize();
 
     let mut profile = Profile {
+        wireguard_base: false,
         chain_exit: source
             .chain_exit
             .map(chain_exit::settings_from_proto)
@@ -6195,6 +6196,7 @@ fn parse_listeners(values: &[String]) -> Result<Vec<SocketAddr>, ControlServiceE
 
 pub(crate) fn profile_to_proto(profile: &Profile) -> v1::Profile {
     v1::Profile {
+        wireguard_base: false,
         chain_exit: profile
             .chain_exit
             .as_ref()
@@ -6522,6 +6524,7 @@ pub(crate) fn snapshot_to_proto(snapshot: &ConnectionSnapshot) -> v1::Connection
             .map(|source| source.as_str().to_owned())
             .unwrap_or_default(),
         ads_rule_revision: snapshot.ads_rule_revision.clone(),
+        wireguard_base: false,
         chain_exit: None,
         vpn_gate: None,
         data_plane: snapshot

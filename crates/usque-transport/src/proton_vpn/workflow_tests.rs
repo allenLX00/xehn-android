@@ -327,6 +327,7 @@ async fn guest_provisions_persistent_session_profile_and_bound_runtime_credentia
         assert!(!status.contains(secret));
     }
     let profile = Profile {
+        wireguard_base: false,
         chain_exit: Some(profiles[0].selection()),
         ..Default::default()
     };

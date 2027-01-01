@@ -42,6 +42,19 @@ pub(crate) fn profile_cipher() -> Result<Arc<dyn ProfileCipher>, String> {
         CIPHER.get().ok_or("CHAIN_CRYPTO_UNAVAILABLE")?,
     )))
 }
+
+/// The newest saved WARP WireGuard enrollment, usable as a plain base tunnel.
+#[cfg(feature = "wireguard")]
+pub(crate) fn base_wireguard_profile(
+    parent: &Path,
+) -> Option<usque_core::chain_exit::WireGuardProfile> {
+    let cipher = profile_cipher().ok()?;
+    let store = usque_core::chain_exit::store::ChainProfileStore::new(parent, &*cipher);
+    match store.load_warp_wireguard().ok()?.1 {
+        usque_core::chain_exit::ValidatedProfile::WireGuard(profile) => Some(profile),
+        _ => None,
+    }
+}
 struct AndroidCipher {
     vm: JavaVM,
     object: Global<JObject<'static>>,

@@ -49,6 +49,8 @@ pub struct SharedNetworkSettings {
     pub vpn_gate: crate::vpngate::VpnGateSettings,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chain_exit: Option<crate::chain_exit::ChainExitSettings>,
+    #[serde(default)]
+    pub wireguard_base: bool,
 }
 
 impl Default for SharedNetworkSettings {
@@ -91,6 +93,7 @@ impl SharedNetworkSettings {
             direct_dns: profile.direct_dns.clone(),
             vpn_gate: profile.vpn_gate.clone(),
             chain_exit: profile.chain_exit.clone(),
+            wireguard_base: profile.wireguard_base,
         }
     }
 
@@ -133,6 +136,7 @@ impl SharedNetworkSettings {
             direct_dns: self.direct_dns.clone(),
             vpn_gate: self.vpn_gate.clone(),
             chain_exit: self.chain_exit.clone(),
+            wireguard_base: self.wireguard_base,
         };
         profile.canonicalize_mode();
         profile.proxy.normalize_auth();

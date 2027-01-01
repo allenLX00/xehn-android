@@ -96,6 +96,7 @@ async fn advertised_chain_import_reaches_encrypted_storage_and_connection_prepar
                 .any(|part| part == b"synthetic-password")
         );
         let profile = Profile {
+            wireguard_base: false,
             chain_exit: Some(imported.selection()),
             ..Profile::default()
         };
@@ -159,6 +160,7 @@ async fn warp_wireguard_effective_endpoint_survives_provider_secret_handoff() {
         let mut selection = original.selection();
         selection.endpoint_override = Some(Endpoint::parse(host, "2408", 0).unwrap());
         let profile = Profile {
+            wireguard_base: false,
             chain_exit: Some(selection),
             ..Profile::default()
         };
@@ -233,6 +235,7 @@ async fn provider_handoff_rejects_unapproved_or_malformed_endpoint_changes() {
             .import(source, "Synthetic peer", ImportSecrets::new("[Interface]\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nAddress = 10.8.0.2/32\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nEndpoint = 192.0.2.7:51820\nAllowedIPs = 0.0.0.0/0\n".into())).unwrap();
         let (server, prepared) = service
             .prepare_gate_selection(&Profile {
+                wireguard_base: false,
                 chain_exit: Some(imported.selection()),
                 ..Profile::default()
             })
@@ -650,6 +653,7 @@ async fn managed_proton_profile_uses_encrypted_account_and_dedicated_provider_cr
     let mut selection = imported.selection();
     selection.proton_server_id = Some("logical-fixture".into());
     let profile = Profile {
+        wireguard_base: false,
         chain_exit: Some(selection),
         ..Profile::default()
     };
