@@ -98,7 +98,7 @@ pub extern "system" fn Java_io_github_georgexie2333_usque_NativeEngine_nativeSca
                 .map(jni::objects::JString::into_raw)
                 .unwrap_or_default();
         };
-        let include_extra = include_extra_ports != 0;
+        let include_extra = include_extra_ports;
         let max = (max_candidates.clamp(1, 512)) as usize;
         let candidates = usque_core::warp_wireguard::candidate_endpoints(include_extra, max);
         let cache_dir = std::path::PathBuf::from(dir);

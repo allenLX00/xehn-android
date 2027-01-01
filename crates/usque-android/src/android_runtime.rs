@@ -1900,7 +1900,7 @@ async fn run_wireguard_base(
         snapshot.failure = None;
     }
     let _ = started.send(START_OK);
-    let mut health = runtime.subscribe_health();
+    let health = runtime.subscribe_health();
     let (sent, received) = runtime.counters();
     let outgoing = runtime.sender();
     let mut buffer = vec![0u8; runtime.mtu().max(1280) + 64];
