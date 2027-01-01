@@ -97,7 +97,7 @@ async fn probe_one(
     let socket = tokio::net::UdpSocket::from_std(std_socket).ok()?;
     socket.connect(endpoint).await.ok()?;
 
-    let tunnel = Tunn::new(
+    let mut tunnel = Tunn::new(
         StaticSecret::from(*profile.private_key),
         profile.public_key.into(),
         None,
